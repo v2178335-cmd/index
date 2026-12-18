@@ -1,0 +1,2604 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0a0a0c">
+<title>Генератор постеров</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='14'%20fill='%2316171a'/%3E%3Ctext%20x='32'%20y='44'%20font-size='34'%20text-anchor='middle'%20fill='%23d0d4dc'%3E%22%3C/text%3E%3C/svg%3E">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    color-scheme: dark;
+    --bg: #0a0a0c;
+    --surface: #16171a;
+    --surface-2: #232529;
+    --border: #2c2e33;
+    --text: #f2f2f2;
+    --text-dim: #8b8d93;
+    --accent: #d0d4dc;
+    --on-accent: #16171a;
+    --ok: #51cf66;
+    --warn: #ffd43b;
+    --danger: #ff6b6b;
+    --radius: 14px;
+  }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); min-height: 100vh; color: var(--text); -webkit-tap-highlight-color: transparent; }
+  .app { max-width: 1180px; margin: 0 auto; padding: 20px 16px 60px; }
+  header { padding: 8px 0 20px; display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+  h1 { font-size: clamp(22px, 5vw, 30px); font-weight: 700; }
+  .subtitle { color: var(--text-dim); font-size: 14px; margin-top: 4px; }
+  .version-tag { font-size: 11px; color: var(--text-dim); padding: 4px 10px; border: 1px solid var(--border); border-radius: 20px; }
+
+  /* === Сетка === */
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+
+  .controls {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    min-width: 0;
+  }
+  details { border-bottom: 1px solid var(--border); }
+  details:last-child { border-bottom: none; }
+  summary { padding: 14px 18px; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--text); list-style: none; display: flex; align-items: center; gap: 8px; user-select: none; transition: background .15s; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: '▸'; color: var(--text-dim); font-size: 12px; transition: transform .2s; }
+  details[open] summary::before { transform: rotate(90deg); }
+  summary:active { background: var(--surface-2); }
+  details[open] summary { border-bottom: 1px solid var(--border); }
+  .details-body { padding: 16px 18px 18px; }
+
+  .controls label { display: block; font-size: 11px; color: var(--text-dim); font-weight: 600; text-transform: uppercase; letter-spacing: .4px; margin: 14px 2px 6px; }
+  .controls label:first-child { margin-top: 0; }
+
+  textarea, input[type=text], input[type=number], select {
+    width: 100%; padding: 11px 13px; font-size: 15px;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: var(--surface-2); color: var(--text); font-family: inherit; outline: none; resize: vertical;
+  }
+  textarea { min-height: 70px; line-height: 1.4; }
+  textarea:focus, input:focus, select:focus { border-color: var(--accent); }
+  textarea::placeholder, input::placeholder { color: var(--text-dim); }
+  select { cursor: pointer; }
+
+  input[type=range] { width: 100%; height: 6px; border-radius: 3px; background: var(--surface-2); -webkit-appearance: none; appearance: none; outline: none; cursor: pointer; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); cursor: pointer; border: 2px solid var(--surface); box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+  input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--accent); cursor: pointer; border: 2px solid var(--surface); }
+  .range-row { display: flex; align-items: center; gap: 10px; }
+  .range-val { min-width: 50px; text-align: right; font-size: 12px; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-dim); font-size: 13px; cursor: pointer; flex: 1; text-align: center; font-family: inherit; min-width: 60px; transition: .15s; white-space: nowrap; }
+  .chip:hover { border-color: var(--text-dim); }
+  .chip.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+
+  .palettes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .palette { aspect-ratio: 1; border-radius: 10px; border: 2px solid transparent; cursor: pointer; position: relative; overflow: hidden; transition: .15s; }
+  .palette.active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(208,212,220,.2); }
+  .palette:active { transform: scale(.95); }
+  .palette.custom { background: conic-gradient(#ff5c5c, #ffd43b, #51cf66, #4dabf7, #b197fc, #ff5c5c); }
+  .palette.custom::after { content: '+'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.5); }
+
+  .custom-palette { margin-top: 10px; padding: 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; }
+  .color-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .color-row label { margin: 0; flex: 1; font-size: 12px; color: var(--text-dim); text-transform: none; letter-spacing: 0; font-weight: 500; }
+  .color-row input[type=color] { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--border); background: none; padding: 2px; cursor: pointer; flex-shrink: 0; }
+  .color-row input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+  .color-row input[type=color]::-webkit-color-swatch { border: none; border-radius: 6px; }
+
+  .btn-row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .btn-row button { flex: 1; min-width: 100px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text); font-size: 13px; cursor: pointer; font-family: inherit; transition: .15s; }
+  .btn-row button:hover { border-color: var(--accent); }
+  .btn-row button:active { transform: scale(.97); }
+
+  .checkbox-row { display: flex !important; align-items: center; gap: 10px; text-transform: none !important; font-size: 13px !important; color: var(--text) !important; cursor: pointer; margin-top: 12px !important; letter-spacing: 0 !important; }
+  .checkbox-row input { width: 18px; height: 18px; accent-color: var(--ok); cursor: pointer; flex-shrink: 0; }
+
+  .file-row { display: flex; gap: 8px; align-items: center; }
+  .file-row input[type=file] { flex: 1; padding: 8px; font-size: 13px; color: var(--text-dim); border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); cursor: pointer; }
+  .file-row button { padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text-dim); font-size: 12px; cursor: pointer; flex-shrink: 0; font-family: inherit; }
+  .file-row button:hover { color: var(--danger); border-color: var(--danger); }
+
+  /* === Превью — без sticky в базовом правиле === */
+  .preview-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+  }
+  #preview {
+    max-width: 100%;
+    max-height: calc(100vh - 240px);
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    border-radius: 8px;
+    box-shadow: 0 12px 32px rgba(0,0,0,.5);
+    display: block;
+    background: #000;
+  }
+  .preview-info { font-size: 12px; color: var(--text-dim); text-align: center; }
+  .download-row { display: flex; gap: 8px; width: 100%; max-width: 500px; flex-wrap: wrap; }
+  .download-btn { flex: 1; min-width: 120px; padding: 13px; border: none; border-radius: 12px; background: var(--accent); color: var(--on-accent); font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; transition: .15s; }
+  .download-btn:active { filter: brightness(.88); }
+  .copy-btn { padding: 13px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); color: var(--text); font-size: 14px; cursor: pointer; font-family: inherit; flex-shrink: 0; }
+  .copy-btn:hover { border-color: var(--accent); }
+  .copy-btn:active { transform: scale(.97); }
+
+  .preset-row { display: flex; align-items: center; gap: 8px; padding: 9px 12px; margin-bottom: 6px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; cursor: pointer; transition: .15s; }
+  .preset-row:hover { border-color: var(--accent); }
+  .preset-name { flex: 1; font-size: 13px; font-weight: 600; }
+  .preset-del { border: none; background: none; color: var(--text-dim); cursor: pointer; padding: 4px; display: flex; align-items: center; }
+  .preset-del:hover { color: var(--danger); }
+  .empty-note { font-size: 12px; color: var(--text-dim); text-align: center; padding: 10px 0; font-style: italic; }
+
+  .history-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .history-item { aspect-ratio: 1; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); cursor: pointer; position: relative; transition: .15s; }
+  .history-item:hover { border-color: var(--accent); transform: scale(1.05); }
+  .history-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .history-item:active { transform: scale(.95); }
+  .history-text-btn { position: absolute; bottom: 4px; right: 4px; background: rgba(0,0,0,.7); border: 1px solid var(--border); color: var(--text); font-size: 10px; padding: 2px 6px; border-radius: 6px; cursor: pointer; }
+  .history-text-btn:hover { background: rgba(0,0,0,.9); border-color: var(--accent); }
+
+  .footer-note { color: var(--text-dim); font-size: 12px; text-align: center; margin-top: 24px; line-height: 1.5; }
+
+  .toast { position: fixed; bottom: calc(20px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); background: var(--surface-2); border: 1px solid var(--border); color: var(--text); padding: 11px 18px; border-radius: 24px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .3s; max-width: calc(100vw - 32px); z-index: 100; text-align: center; }
+  .toast.show { opacity: 1; }
+
+  .font-note { font-size: 11px; color: var(--text-dim); margin-top: 6px; line-height: 1.5; }
+  .custom-font-row { display: flex; align-items: center; gap: 8px; padding: 7px 10px; margin-bottom: 5px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
+  .custom-font-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .custom-font-del { border: none; background: none; color: var(--text-dim); cursor: pointer; padding: 2px 6px; flex-shrink: 0; font-size: 16px; line-height: 1; }
+  .custom-font-del:hover { color: var(--danger); }
+  .sub-block { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); }
+  .sub-block-title { font-size: 11px; color: var(--text-dim); font-weight: 600; text-transform: uppercase; letter-spacing: .4px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+
+  .hidden { display: none !important; }
+
+  .contrast-warn {
+    margin-top: 8px; padding: 8px 12px;
+    background: rgba(255,212,59,.12); border: 1px solid rgba(255,212,59,.4);
+    border-radius: 8px; font-size: 12px; color: var(--warn);
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  .zoom-controls { display: flex; gap: 6px; margin-bottom: 10px; }
+  .zoom-btn { padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text-dim); font-size: 12px; cursor: pointer; font-family: inherit; }
+  .zoom-btn.active { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+
+  .emoji-grid {
+    display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px;
+    max-height: 200px; overflow-y: auto;
+    padding: 8px; background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 10px; margin-top: 8px;
+  }
+  .emoji-btn {
+    font-size: 20px; padding: 6px; background: transparent; border: none;
+    border-radius: 6px; cursor: pointer; line-height: 1;
+    transition: background .15s;
+  }
+  .emoji-btn:hover { background: var(--surface); }
+  .emoji-btn:active { transform: scale(0.9); }
+
+  .social-presets-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+  }
+  .social-preset-btn {
+    padding: 12px 10px; border: 1px solid var(--border); border-radius: 10px;
+    background: var(--surface-2); color: var(--text); font-size: 13px;
+    cursor: pointer; font-family: inherit; text-align: left;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .social-preset-btn:hover { border-color: var(--accent); }
+  .social-preset-btn .sp-title { font-weight: 600; }
+  .social-preset-btn .sp-sub { font-size: 11px; color: var(--text-dim); }
+
+  /* === Зум отключён (кнопки скрыты) === */
+  .zoom-controls { display: none !important; }
+
+  /* === Sticky только на широких экранах === */
+  @media (min-width: 901px) {
+    .preview-wrap {
+      position: sticky;
+      top: 12px;
+      max-height: calc(100vh - 24px);
+    }
+  }
+
+  /* === Мобильная раскладка: превью сверху, контролы снизу === */
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    .preview-wrap {
+      order: -1;
+      padding: 12px;
+    }
+    #preview { max-height: 55vh; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <h1>Генератор постеров</h1>
+      <div class="subtitle">Текст → красивая картинка → PNG / JPG</div>
+    </div>
+    <div class="version-tag">v4.0 · локально</div>
+  </header>
+
+  <div class="layout">
+    <div class="controls">
+
+      <details open>
+        <summary>📝 Текст и шаблон</summary>
+        <div class="details-body">
+          <label>Шаблон композиции</label>
+          <div class="chips" id="modes"></div>
+          <div id="contentFields"></div>
+          <div class="btn-row">
+            <button id="randomBtn" type="button">🎲 Случайная</button>
+            <button id="dailyBtn" type="button">🌅 Цитата дня</button>
+          </div>
+          <div class="btn-row">
+            <button id="clearBtn" type="button">Очистить</button>
+            <button id="copyTextBtn" type="button">📋 Копировать текст</button>
+          </div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="addQuotes">
+            <span>Авто-кавычки « »</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="inlineFormat">
+            <span>Форматирование: *акцент*, **жирный**, _курсив_</span>
+          </label>
+          <label>Эмодзи</label>
+          <div id="emojiGrid" class="emoji-grid"></div>
+          <div class="font-note">
+            Клик — вставить эмодзи в текст
+          </div>
+        </div>
+      </details>
+
+      <details>
+        <summary>🎨 Фон и оформление</summary>
+        <div class="details-body">
+          <label>Палитра</label>
+          <div class="palettes" id="palettes"></div>
+          <div class="btn-row">
+            <button id="autoPaletteBtn" type="button">🎨 Из текста</button>
+            <button id="paletteFromImageBtn" type="button">🖼️ Из фона</button>
+          </div>
+          <div class="custom-palette hidden" id="customPaletteUI">
+            <div class="color-row">
+              <label>Цвет 1 (верх / центр)</label>
+              <input type="color" id="c1" value="#667eea">
+            </div>
+            <div class="color-row">
+              <label>Цвет 2 (низ / край)</label>
+              <input type="color" id="c2" value="#764ba2">
+            </div>
+            <div class="color-row">
+              <label>Цвет 3 (опционально)</label>
+              <input type="color" id="c3" value="#f857a6">
+            </div>
+            <div class="color-row">
+              <label>Тип градиента</label>
+              <select id="gradientType" style="width:auto; flex:1;">
+                <option value="linear45">Диагональ 45°</option>
+                <option value="linear90">Горизонтальный</option>
+                <option value="radial">Радиальный</option>
+              </select>
+            </div>
+            <div class="color-row">
+              <label>Использовать 3-й цвет</label>
+              <input type="checkbox" id="useC3" style="width:18px; height:18px; accent-color:var(--ok);">
+            </div>
+          </div>
+
+          <label>Узор</label>
+          <div class="chips" id="patterns"></div>
+
+          <label>Рамка</label>
+          <div class="chips" id="frames"></div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="transparentBg">
+            <span>Прозрачный фон (PNG без градиента)</span>
+          </label>
+
+          <div class="sub-block">
+            <div class="sub-block-title">🖼️ Фон-картинка</div>
+            <div class="file-row">
+              <input type="file" id="bgFile" accept="image/*">
+              <button type="button" id="clearBg">× Убрать</button>
+            </div>
+            <label style="margin-top:10px;">Как вписать</label>
+            <div class="chips" id="bgFits"></div>
+
+            <div id="bgTransformBox">
+              <label>Сдвиг X</label>
+              <div class="range-row">
+                <input type="range" id="bgTx" min="-100" max="100" value="0">
+                <span class="range-val" id="bgTxVal">0%</span>
+              </div>
+              <label>Сдвиг Y</label>
+              <div class="range-row">
+                <input type="range" id="bgTy" min="-100" max="100" value="0">
+                <span class="range-val" id="bgTyVal">0%</span>
+              </div>
+              <label>Масштаб</label>
+              <div class="range-row">
+                <input type="range" id="bgScale" min="10" max="300" value="100" step="5">
+                <span class="range-val" id="bgScaleVal">100%</span>
+              </div>
+              <label>Поворот</label>
+              <div class="range-row">
+                <input type="range" id="bgRotation" min="-180" max="180" value="0" step="5">
+                <span class="range-val" id="bgRotationVal">0°</span>
+              </div>
+              <div class="btn-row">
+                <button id="bgResetTransform" type="button">Сбросить позицию</button>
+              </div>
+            </div>
+
+            <label>Затемнение фона</label>
+            <div class="range-row">
+              <input type="range" id="darken" min="0" max="100" value="50">
+              <span class="range-val" id="darkenVal">50%</span>
+            </div>
+          </div>
+
+          <div class="sub-block">
+            <div class="sub-block-title">🏷️ Логотип в углу</div>
+            <div class="file-row">
+              <input type="file" id="logoFile" accept="image/*">
+              <button type="button" id="clearLogo">× Убрать</button>
+            </div>
+            <label>Угол</label>
+            <div class="chips" id="logoCorners"></div>
+            <label>Размер</label>
+            <div class="range-row">
+              <input type="range" id="logoScale" min="3" max="40" value="12">
+              <span class="range-val" id="logoScaleVal">12%</span>
+            </div>
+            <label>Прозрачность</label>
+            <div class="range-row">
+              <input type="range" id="logoOpacity" min="10" max="100" value="100">
+              <span class="range-val" id="logoOpacityVal">100%</span>
+            </div>
+          </div>
+
+          <div class="sub-block">
+            <div class="sub-block-title">📱 QR-код</div>
+            <div class="file-row">
+              <input type="text" id="qrText" placeholder="URL или текст для QR" maxlength="100" style="flex:1; font-size: 13px;">
+              <button type="button" id="qrClear">×</button>
+            </div>
+            <label>Угол</label>
+            <div class="chips" id="qrCorners"></div>
+            <label>Размер</label>
+            <div class="range-row">
+              <input type="range" id="qrScale" min="5" max="30" value="14">
+              <span class="range-val" id="qrScaleVal">14%</span>
+            </div>
+            <label class="checkbox-row">
+              <input type="checkbox" id="qrEnabled">
+              <span>Показать QR на постере</span>
+            </label>
+            <div class="font-note">
+              QR генерируется локально (без интернета). Поддерживаются данные до ~60 байт (обычно хватает для URL).
+            </div>
+          </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="textShadow">
+            <span>Тень у текста</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="textPlate">
+            <span>Подложка под текст</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="textMask">
+            <span>Текст-маска (буквы вырезаны из фона) — нужна картинка-фон</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="textGradient">
+            <span>Градиент у текста</span>
+          </label>
+        </div>
+      </details>
+
+      <details>
+        <summary>✍️ Типографика</summary>
+        <div class="details-body">
+          <label>Основной шрифт</label>
+          <div class="chips" id="fonts"></div>
+
+          <label>Акцентный шрифт</label>
+          <div class="chips" id="accentFonts"></div>
+
+          <div class="sub-block">
+            <div class="sub-block-title">🔤 Свои шрифты</div>
+            <div class="file-row">
+              <input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2,font/*">
+            </div>
+            <div id="customFontsList"></div>
+            <div class="font-note">
+              TTF, OTF, WOFF, WOFF2. Действуют до перезагрузки.
+            </div>
+          </div>
+
+          <label>Размер шрифта (0 — авто)</label>
+          <div class="range-row">
+            <input type="range" id="fontSize" min="0" max="200" value="0">
+            <span class="range-val" id="fontSizeVal">Авто</span>
+          </div>
+
+          <label>Межстрочный интервал</label>
+          <div class="range-row">
+            <input type="range" id="lineHeight" min="100" max="200" value="125">
+            <span class="range-val" id="lineHeightVal">1.25</span>
+          </div>
+
+          <label>Отступы (padding)</label>
+          <div class="range-row">
+            <input type="range" id="padding" min="4" max="20" value="9">
+            <span class="range-val" id="paddingVal">9%</span>
+          </div>
+
+          <label>Сдвиг текста по вертикали</label>
+          <div class="range-row">
+            <input type="range" id="textOffsetY" min="-50" max="50" value="0">
+            <span class="range-val" id="textOffsetYVal">0%</span>
+          </div>
+
+          <label>Жирность</label>
+          <div class="chips" id="weights"></div>
+
+          <label>Выравнивание</label>
+          <div class="chips" id="aligns"></div>
+
+          <label>Цвет акцента (для *акцента*)</label>
+          <div class="color-row" style="margin-top:6px;">
+            <input type="color" id="accentColor" value="#ffd43b" style="width:60px; height:36px;">
+            <span class="font-note" style="margin:0;">Используется при включённом форматировании</span>
+          </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="orphanControl">
+            <span>Балансировка строк (избегать короткой последней строки)</span>
+          </label>
+        </div>
+      </details>
+
+      <details>
+        <summary>📐 Формат и подпись</summary>
+        <div class="details-body">
+          <label>Формат холста</label>
+          <div class="chips" id="formats"></div>
+
+          <label>Формат файла</label>
+          <div class="chips" id="exportFormats"></div>
+
+          <div id="jpegQualityBox">
+            <label>Качество JPG</label>
+            <div class="range-row">
+              <input type="range" id="jpegQuality" min="60" max="100" value="90">
+              <span class="range-val" id="jpegQualityVal">90%</span>
+            </div>
+          </div>
+
+          <label>Watermark (подпись в углу)</label>
+          <input type="text" id="watermark" maxlength="60" placeholder="@username или —">
+          <label>Позиция watermark</label>
+          <div class="chips" id="watermarkCorners"></div>
+
+          <div class="sub-block">
+            <div class="sub-block-title">⚡ Стили под площадки</div>
+            <div class="social-presets-grid" id="socialPresets"></div>
+          </div>
+        </div>
+      </details>
+
+      <details>
+        <summary>⭐ Пресеты и история</summary>
+        <div class="details-body">
+          <label>Пресеты (палитра + шрифт + узор + формат)</label>
+          <div id="presetsList"></div>
+          <div class="btn-row">
+            <button id="savePreset" type="button">+ Сохранить как пресет</button>
+          </div>
+
+          <label style="margin-top:20px;">История (последние 10)</label>
+          <div class="history-grid" id="historyList"></div>
+          <div class="btn-row">
+            <button id="clearHistory" type="button">Очистить историю</button>
+          </div>
+        </div>
+      </details>
+
+      <details>
+        <summary>💾 Проект и экспорт</summary>
+        <div class="details-body">
+          <div class="btn-row">
+            <button id="saveProjectBtn" type="button">💾 Сохранить проект</button>
+            <button id="loadProjectBtn" type="button">📂 Открыть проект</button>
+            <input type="file" id="projectFile" accept=".json" style="display:none;">
+          </div>
+          <div class="font-note">
+            Сохраняет всё: настройки, фон, логотип в base64. Можно переносить между устройствами.
+          </div>
+
+          <div class="sub-block">
+            <div class="sub-block-title">📦 Массовый экспорт</div>
+            <div class="btn-row">
+              <button id="exportAllFormatsBtn" type="button">📦 Все форматы (5 файлов)</button>
+            </div>
+            <div class="font-note">
+              Скачает постер в 1:1, 16:9, 9:16, обоях и телефоне. Браузер может спросить разрешение на множественную загрузку.
+            </div>
+
+            <label style="margin-top:14px;">Серия постеров (по одному тексту на строку)</label>
+            <textarea id="batchTexts" placeholder="Цитата 1&#10;Цитата 2&#10;Цитата 3" style="min-height:80px;"></textarea>
+            <div class="btn-row">
+              <button id="batchExportBtn" type="button">🎬 Сгенерировать серию</button>
+            </div>
+            <div class="font-note">
+              Создаст по одному постеру на каждый непустой текст. Стиль применяется текущий.
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <details>
+        <summary>⚠️ Сброс</summary>
+        <div class="details-body">
+          <div class="btn-row">
+            <button id="resetAll" type="button">Сбросить все настройки</button>
+          </div>
+          <div class="font-note">
+            Пресеты и история останутся.
+          </div>
+        </div>
+      </details>
+
+    </div>
+
+    <div class="preview-wrap">
+      <div class="zoom-controls">
+        <button class="zoom-btn active" data-zoom="fit" type="button">Вписать</button>
+        <button class="zoom-btn" data-zoom="100" type="button">100%</button>
+        <button class="zoom-btn" data-zoom="50" type="button">50%</button>
+      </div>
+      <canvas id="preview"></canvas>
+      <div class="preview-info" id="previewInfo">1080×1080 · Квадрат 1:1</div>
+      <div id="contrastWarn"></div>
+      <div class="download-row">
+        <button class="download-btn" id="downloadBtn" type="button">📥 Скачать</button>
+        <button class="copy-btn" id="copyBtn" type="button" title="Скопировать в буфер">📋</button>
+        <button class="copy-btn" id="shareBtn" type="button" title="Поделиться">📤</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-note">
+    Горячие клавиши: <b>R</b> — случайная цитата · <b>Ctrl+S</b> — скачать<br>
+    Всё работает локально, без интернета. Данные хранятся в браузере.
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var LS_CURRENT = 'posterCurrent_v4';
+  var LS_HISTORY = 'posterHistory_v4';
+  var LS_PRESETS = 'posterPresets_v4';
+
+  // ============ QR ENCODER ============
+  var GF_EXP = new Array(512);
+  var GF_LOG = new Array(256);
+  (function() {
+    var x = 1;
+    for (var i = 0; i < 255; i++) {
+      GF_EXP[i] = x;
+      GF_LOG[x] = i;
+      x <<= 1;
+      if (x & 0x100) x ^= 0x11D;
+    }
+    for (var i = 255; i < 512; i++) GF_EXP[i] = GF_EXP[i - 255];
+  })();
+  function gfMul(a, b) { if (a === 0 || b === 0) return 0; return GF_EXP[GF_LOG[a] + GF_LOG[b]]; }
+  function rsGenerator(degree) {
+    var g = [1];
+    for (var i = 0; i < degree; i++) {
+      var k = GF_EXP[i];
+      var next = new Array(g.length + 1).fill(0);
+      next[0] = g[0];
+      for (var j = 1; j < g.length; j++) next[j] = g[j] ^ gfMul(g[j - 1], k);
+      next[g.length] = gfMul(g[g.length - 1], k);
+      g = next;
+    }
+    return g;
+  }
+  function rsEncode(data, eccLen) {
+    var gen = rsGenerator(eccLen);
+    var buf = data.slice();
+    for (var i = 0; i < eccLen; i++) buf.push(0);
+    for (var i = 0; i < data.length; i++) {
+      var coef = buf[i];
+      if (coef === 0) continue;
+      for (var j = 0; j < gen.length; j++) buf[i + j] ^= gfMul(gen[j], coef);
+    }
+    return buf.slice(data.length);
+  }
+
+  var QR_VERSIONS = [
+    { size: 21, dataBytes: 16, eccPerBlock: 10, blocks: 1, align: [] },
+    { size: 25, dataBytes: 28, eccPerBlock: 16, blocks: 1, align: [6, 18] },
+    { size: 29, dataBytes: 44, eccPerBlock: 26, blocks: 1, align: [6, 22] },
+    { size: 33, dataBytes: 64, eccPerBlock: 18, blocks: 2, align: [6, 26] },
+    { size: 37, dataBytes: 86, eccPerBlock: 24, blocks: 2, align: [6, 30] },
+    { size: 41, dataBytes: 108, eccPerBlock: 16, blocks: 4, align: [6, 34] }
+  ];
+
+  function qrMake(text) {
+    if (!text) return null;
+    var bytes = [];
+    for (var i = 0; i < text.length; i++) {
+      var c = text.charCodeAt(i);
+      if (c < 128) bytes.push(c);
+      else if (c < 2048) { bytes.push(0xC0 | (c >> 6)); bytes.push(0x80 | (c & 63)); }
+      else { bytes.push(0xE0 | (c >> 12)); bytes.push(0x80 | ((c >> 6) & 63)); bytes.push(0x80 | (c & 63)); }
+    }
+    var chosen = null;
+    for (var v = 0; v < QR_VERSIONS.length; v++) {
+      if (bytes.length * 8 + 12 <= QR_VERSIONS[v].dataBytes * 8) {
+        chosen = QR_VERSIONS[v];
+        chosen._version = v + 1;
+        break;
+      }
+    }
+    if (!chosen) return null;
+
+    var bits = [];
+    function pushBits(val, count) { for (var i = count - 1; i >= 0; i--) bits.push((val >> i) & 1); }
+    pushBits(4, 4);
+    pushBits(bytes.length, 8);
+    for (var i = 0; i < bytes.length; i++) pushBits(bytes[i], 8);
+    var term = Math.min(4, chosen.dataBytes * 8 - bits.length);
+    for (var i = 0; i < term; i++) bits.push(0);
+    while (bits.length % 8 !== 0) bits.push(0);
+    var codewords = [];
+    for (var i = 0; i < bits.length; i += 8) {
+      var b = 0;
+      for (var j = 0; j < 8; j++) b = (b << 1) | bits[i + j];
+      codewords.push(b);
+    }
+    var pads = [0xEC, 0x11];
+    var pi = 0;
+    while (codewords.length < chosen.dataBytes) { codewords.push(pads[pi % 2]); pi++; }
+
+    var dataPerBlock = chosen.dataBytes / chosen.blocks;
+    var blocksData = [], blocksEcc = [];
+    for (var i = 0; i < chosen.blocks; i++) {
+      var bd = codewords.slice(i * dataPerBlock, (i + 1) * dataPerBlock);
+      blocksData.push(bd);
+      blocksEcc.push(rsEncode(bd, chosen.eccPerBlock));
+    }
+    var finalCw = [];
+    for (var i = 0; i < dataPerBlock; i++) for (var b = 0; b < chosen.blocks; b++) finalCw.push(blocksData[b][i]);
+    for (var i = 0; i < chosen.eccPerBlock; i++) for (var b = 0; b < chosen.blocks; b++) finalCw.push(blocksEcc[b][i]);
+
+    var dataBits = [];
+    for (var i = 0; i < finalCw.length; i++) for (var j = 7; j >= 0; j--) dataBits.push((finalCw[i] >> j) & 1);
+
+    var size = chosen.size;
+    var m = [], reserved = [];
+    for (var i = 0; i < size; i++) { m.push(new Array(size).fill(0)); reserved.push(new Array(size).fill(false)); }
+
+    function finder(ox, oy) {
+      for (var y = -1; y <= 7; y++) {
+        for (var x = -1; x <= 7; x++) {
+          var mx = ox + x, my = oy + y;
+          if (mx < 0 || my < 0 || mx >= size || my >= size) continue;
+          var bit;
+          if (x === -1 || x === 7 || y === -1 || y === 7) bit = 0;
+          else if (x === 0 || x === 6 || y === 0 || y === 6) bit = 1;
+          else if (x >= 2 && x <= 4 && y >= 2 && y <= 4) bit = 1;
+          else bit = 0;
+          m[my][mx] = bit;
+          reserved[my][mx] = true;
+        }
+      }
+    }
+    finder(0, 0); finder(size - 7, 0); finder(0, size - 7);
+
+    for (var i = 8; i < size - 8; i++) {
+      m[6][i] = i % 2 === 0 ? 1 : 0; reserved[6][i] = true;
+      m[i][6] = i % 2 === 0 ? 1 : 0; reserved[i][6] = true;
+    }
+
+    if (chosen.align.length) {
+      for (var i = 0; i < chosen.align.length; i++) {
+        for (var j = 0; j < chosen.align.length; j++) {
+          var cx = chosen.align[i], cy = chosen.align[j];
+          if ((cx <= 8 && cy <= 8) || (cx >= size - 9 && cy <= 8) || (cx <= 8 && cy >= size - 9)) continue;
+          for (var dy = -2; dy <= 2; dy++) {
+            for (var dx = -2; dx <= 2; dx++) {
+              var bit = (dx === -2 || dx === 2 || dy === -2 || dy === 2 || (dx === 0 && dy === 0)) ? 1 : 0;
+              m[cy + dy][cx + dx] = bit;
+              reserved[cy + dy][cx + dx] = true;
+            }
+          }
+        }
+      }
+    }
+
+    for (var i = 0; i <= 8; i++) {
+      if (i !== 6) { reserved[8][i] = true; reserved[i][8] = true; }
+      reserved[8][size - 1 - i] = true;
+      reserved[size - 1 - i][8] = true;
+    }
+    reserved[8][8] = true;
+    m[size - 8][8] = 1;
+    reserved[size - 8][8] = true;
+
+    var di = 0, upward = true;
+    for (var col = size - 1; col > 0; col -= 2) {
+      if (col === 6) col--;
+      for (var row0 = 0; row0 < size; row0++) {
+        var row = upward ? size - 1 - row0 : row0;
+        for (var dx = 0; dx < 2; dx++) {
+          var c = col - dx;
+          if (!reserved[row][c]) {
+            m[row][c] = di < dataBits.length ? dataBits[di] : 0;
+            di++;
+          }
+        }
+      }
+      upward = !upward;
+    }
+
+    for (var r = 0; r < size; r++) {
+      for (var c = 0; c < size; c++) {
+        if (!reserved[r][c] && (r + c) % 2 === 0) m[r][c] ^= 1;
+      }
+    }
+
+    var formatData = 0;
+    var d = formatData << 10;
+    for (var i = 4; i >= 0; i--) {
+      if (d & (1 << (i + 10))) d ^= 0x537 << i;
+    }
+    var format = ((formatData << 10) | d) ^ 0x5412;
+
+    var fMap1 = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
+    for (var i = 0; i < 15; i++) {
+      var bit = (format >> (14 - i)) & 1;
+      m[fMap1[i][0]][fMap1[i][1]] = bit;
+    }
+    var fMap2 = [[8,size-1],[8,size-2],[8,size-3],[8,size-4],[8,size-5],[8,size-6],[8,size-7],[8,size-8],[size-7,8],[size-6,8],[size-5,8],[size-4,8],[size-3,8],[size-2,8],[size-1,8]];
+    for (var i = 0; i < 15; i++) {
+      var bit = (format >> (14 - i)) & 1;
+      m[fMap2[i][0]][fMap2[i][1]] = bit;
+    }
+    return { matrix: m, size: size };
+  }
+
+  var PALETTES = [
+    { id: 'dark',    name: 'Тёмная',   bg: ['#0a0a0c', '#1a1c22'], text: '#f2f2f2', sub: 'rgba(242,242,242,.55)' },
+    { id: 'light',   name: 'Светлая',  bg: ['#ffffff', '#f0f1f4'], text: '#111111', sub: 'rgba(17,17,17,.55)' },
+    { id: 'warm',    name: 'Тёплая',   bg: ['#ff9a3c', '#ff5c5c'], text: '#ffffff', sub: 'rgba(255,255,255,.85)' },
+    { id: 'cool',    name: 'Холодная', bg: ['#1a2980', '#26d0ce'], text: '#ffffff', sub: 'rgba(255,255,255,.8)' },
+    { id: 'peach',   name: 'Персик',   bg: ['#ff9a9e', '#fecfef'], text: '#3a1f24', sub: 'rgba(58,31,36,.65)' },
+    { id: 'forest',  name: 'Лес',      bg: ['#134e5e', '#71b280'], text: '#ffffff', sub: 'rgba(255,255,255,.8)' },
+    { id: 'violet',  name: 'Сирень',   bg: ['#667eea', '#764ba2'], text: '#ffffff', sub: 'rgba(255,255,255,.8)' },
+    { id: 'sunset',  name: 'Закат',    bg: ['#f857a6', '#ff5858'], text: '#ffffff', sub: 'rgba(255,255,255,.85)' }
+  ];
+
+  var FONTS = [
+    { id: 'sans',  name: 'Без засечек', family: "'Segoe UI', system-ui, -apple-system, sans-serif" },
+    { id: 'serif', name: 'С засечками', family: "Georgia, 'Times New Roman', serif" },
+    { id: 'mono',  name: 'Моно',        family: "Consolas, 'Courier New', monospace" }
+  ];
+
+  var FORMATS = [
+    { id: 'square',    name: '1:1',     w: 1080, h: 1080, desc: 'Квадрат 1080×1080' },
+    { id: 'wide',      name: '16:9',    w: 1200, h: 630,  desc: 'Широкий 1200×630' },
+    { id: 'story',     name: '9:16',    w: 1080, h: 1920, desc: 'Сторис 1080×1920' },
+    { id: 'wallpaper', name: 'Обои',    w: 1920, h: 1080, desc: 'Обои 1920×1080' },
+    { id: 'phone',     name: 'Телефон', w: 1170, h: 2532, desc: 'Обои 1170×2532' },
+    { id: 'a4',        name: 'A4',      w: 2480, h: 3508, desc: 'A4 @ 300 DPI' },
+    { id: 'a3',        name: 'A3',      w: 3508, h: 4960, desc: 'A3 @ 300 DPI' },
+    { id: 'a5',        name: 'A5',      w: 1748, h: 2480, desc: 'A5 @ 300 DPI' }
+  ];
+
+  var EXPORT_FORMATS = [{ id: 'png', name: 'PNG' }, { id: 'jpeg', name: 'JPG' }];
+  var PATTERNS = [
+    { id: 'none', name: 'Без узора' }, { id: 'dots', name: 'Точки' },
+    { id: 'lines', name: 'Линии' }, { id: 'grid', name: 'Сетка' },
+    { id: 'noise', name: 'Шум' }, { id: 'circles', name: 'Круги' }, { id: 'waves', name: 'Волны' }
+  ];
+  var FRAMES = [
+    { id: 'none', name: 'Нет' }, { id: 'thin', name: 'Тонкая' },
+    { id: 'thick', name: 'Толстая' }, { id: 'inset', name: 'Внутренняя' }
+  ];
+  var BG_FITS = [{ id: 'fit', name: 'Вписать' }, { id: 'cover', name: 'Растянуть' }];
+  var CORNERS = [{ id: 'tl', name: 'СЛ' }, { id: 'tr', name: 'СП' }, { id: 'bl', name: 'НЛ' }, { id: 'br', name: 'НП' }];
+  var WEIGHTS = [
+    { id: 300, name: 'Лёгкий' }, { id: 400, name: 'Обычный' }, { id: 500, name: 'Средний' },
+    { id: 600, name: 'Полужирный' }, { id: 700, name: 'Жирный' }, { id: 800, name: 'Очень' }
+  ];
+  var ALIGNS = [{ id: 'left', name: 'Лево' }, { id: 'center', name: 'Центр' }, { id: 'right', name: 'Право' }];
+  var MODES = [
+    { id: 'quote', name: 'Цитата' }, { id: 'thesis', name: 'Тезис' }, { id: 'number', name: 'Число' },
+    { id: 'list', name: 'Список' }, { id: 'minimal', name: 'Минимализм' }
+  ];
+
+  var QUOTES = [
+    { text: 'Сегодня — лучший день, чтобы начать.', author: 'Неизвестный' },
+    { text: 'Не откладывай на завтра то, что можно сделать сегодня.', author: 'Бенджамин Франклин' },
+    { text: 'Дорогу осилит идущий.', author: 'Латинская пословица' },
+    { text: 'Ты не обязан быть великим, чтобы начать. Но ты должен начать, чтобы стать великим.', author: 'Зиг Зиглар' },
+    { text: 'Маленькие шаги каждый день приводят к большим результатам.', author: 'Неизвестный' },
+    { text: 'Дисциплина — это выбор между тем, что ты хочешь сейчас, и тем, что ты хочешь больше всего.', author: 'Огастин Ог Мандино' },
+    { text: 'Успех — это сумма маленьких усилий, повторяемых день за днём.', author: 'Роберт Кольер' },
+    { text: 'Лучшее время посадить дерево было 20 лет назад. Следующее лучшее время — сейчас.', author: 'Китайская пословица' },
+    { text: 'Не жди подходящего момента. Возьми момент и сделай его подходящим.', author: 'Неизвестный' },
+    { text: 'Ты способен на большее, чем думаешь.', author: 'Неизвестный' },
+    { text: 'Прогресс, а не совершенство.', author: 'Неизвестный' },
+    { text: 'Каждый день — это второй шанс.', author: 'Неизвестный' },
+    { text: 'Делай то, что можешь, с тем, что имеешь, там, где находишься.', author: 'Теодор Рузвельт' },
+    { text: 'Единственный способ сделать великую работу — любить то, что ты делаешь.', author: 'Стив Джобс' },
+    { text: 'Не бойся медленно двигаться. Бойся стоять на месте.', author: 'Китайская пословица' },
+    { text: 'То, что ты делаешь сегодня, — важно, потому что на это ты тратишь один день своей жизни.', author: 'Неизвестный' },
+    { text: 'Мы становимся тем, что делаем постоянно.', author: 'Аристотель' },
+    { text: 'Действие — главный ключ к любому успеху.', author: 'Пабло Пикассо' },
+    { text: 'Если ты устал — отдохни, а не сдавайся.', author: 'Неизвестный' },
+    { text: 'Путь в тысячу миль начинается с одного шага.', author: 'Лао-цзы' },
+    { text: 'Не сравнивай себя с другими. Сравнивай себя с собой вчерашним.', author: 'Неизвестный' },
+    { text: 'Самое трудное — это решение действовать, остальное — лишь упорство.', author: 'Амелия Эрхарт' },
+    { text: 'Завтра — это сегодня, о котором ты не позаботился вчера.', author: 'Неизвестный' }
+  ];
+
+  var EMOJIS = ['😊','😎','🔥','✨','💯','🎯','🚀','⭐','💡','🌟','🌞','🌙','❤️','💪','👍','🙌','👏','🎉','🎊','🏆','🥇','🥈','🥉','💎','👑','🌈','☀️','⚡','🌊','🌸','🌺','🌻','🌹','🌷','🍀','🍁','🎨','🎭','🎬','🎵','🎧','📚','📖','📝','✏️','🖊️','💌','💬','🗣️','👀','🧠','💭','🤔','😌','😴','🤩','🥳','😍','🥰','😇','🤗','🙏','💫','🌠','🎆','🎇','🍕','🍔','🍟','🍩','🍪','🎂','☕','🍵','🍷','🍸','🥂','🌍','🌏','🌎','🗺️','🧭','⛰️','🏔️','🌋','🏝️','🏖️','⛵','🚀','✈️','🚗','🚲','🏃','🧘','💤','💥','💢','💤','💨','💦'];
+
+  var SOCIAL_PRESETS = [
+    { id: 'twitter', title: 'Twitter/X', sub: '16:9, минимализм', apply: function() {
+      state.format = 'wide'; state.mode = 'minimal'; state.palette = 'light';
+      state.pattern = 'none'; state.font = 'sans'; state.fontWeight = 500; state.textAlign = 'left';
+    }},
+    { id: 'story', title: 'Instagram Story', sub: '9:16, крупный текст', apply: function() {
+      state.format = 'story'; state.mode = 'quote'; state.palette = 'warm';
+      state.pattern = 'none'; state.font = 'sans'; state.fontWeight = 700; state.textAlign = 'center';
+      state.textShadow = true; state.fontSize = 110;
+    }},
+    { id: 'telegram', title: 'Telegram-канал', sub: '1:1, светлая', apply: function() {
+      state.format = 'square'; state.mode = 'quote'; state.palette = 'light';
+      state.pattern = 'none'; state.font = 'sans'; state.fontWeight = 500; state.textAlign = 'center';
+      state.textPlate = false;
+    }},
+    { id: 'youtube', title: 'Превью YouTube', sub: '16:9, жирный + тень', apply: function() {
+      state.format = 'wide'; state.mode = 'thesis'; state.palette = 'dark';
+      state.pattern = 'none'; state.font = 'sans'; state.fontWeight = 800; state.textAlign = 'left';
+      state.textShadow = true;
+    }},
+    { id: 'podcast', title: 'Подкаст', sub: '1:1, тёмная, центр', apply: function() {
+      state.format = 'square'; state.mode = 'quote'; state.palette = 'dark';
+      state.pattern = 'dots'; state.font = 'serif'; state.fontWeight = 500; state.textAlign = 'center';
+    }},
+    { id: 'wallpaper', title: 'Обои', sub: '16:9, минимализм', apply: function() {
+      state.format = 'wallpaper'; state.mode = 'minimal'; state.palette = 'dark';
+      state.pattern = 'none'; state.font = 'sans'; state.fontWeight = 500; state.textAlign = 'left';
+    }}
+  ];
+
+  var state = {
+    mode: 'quote',
+    text: QUOTES[0].text,
+    author: '— ' + QUOTES[0].author,
+    title: '', subtitle: '',
+    numberValue: '42%', numberLabel: 'подпись',
+    listTitle: '', listItems: 'Первый пункт\nВторой пункт\nТретий пункт',
+    palette: 'dark',
+    customColors: { c1: '#667eea', c2: '#764ba2', c3: '#f857a6' },
+    gradientType: 'linear45', useC3: false,
+    pattern: 'none', frame: 'none',
+    textShadow: false, textPlate: false,
+    textMask: false, textGradient: false,
+    transparentBg: false,
+    bgImage: null, bgImageFit: 'fit',
+    bgTransform: { x: 0, y: 0, scale: 100, rotation: 0 },
+    imageDarken: 50,
+    logoCorner: 'br', logoScale: 12, logoOpacity: 100,
+    qrEnabled: false, qrText: '', qrCorner: 'bl', qrScale: 14,
+    font: 'sans', accentFont: 'serif', customFonts: [],
+    fontSize: 0, lineHeight: 125, padding: 9, textOffsetY: 0,
+    fontWeight: 600, textAlign: 'center',
+    addQuotes: false, inlineFormat: false, accentColor: '#ffd43b', orphanControl: false,
+    format: 'square', exportFormat: 'png', jpegQuality: 90,
+    watermark: '', watermarkCorner: 'br'
+  };
+
+  var history = [];
+  var presets = [];
+  var bgImageObj = null;
+  var logoImageObj = null;
+  var customFontsRuntime = [];
+  var zoom = 'fit';
+
+  var canvas = document.getElementById('preview');
+  var toastTimer = null;
+
+  // ============ Storage ============
+  function loadState() {
+    try {
+      var raw = localStorage.getItem(LS_CURRENT);
+      if (!raw) return;
+      var saved = JSON.parse(raw);
+      if (saved && typeof saved === 'object') {
+        delete saved.bgImage; delete saved.logoImage;
+        Object.assign(state, saved);
+        if (!state.bgTransform) state.bgTransform = { x: 0, y: 0, scale: 100, rotation: 0 };
+        if (!state.customColors) state.customColors = { c1: '#667eea', c2: '#764ba2', c3: '#f857a6' };
+      }
+    } catch (e) {}
+  }
+  function saveState() {
+    try {
+      var toSave = JSON.parse(JSON.stringify(state));
+      delete toSave.bgImage; delete toSave.logoImage;
+      localStorage.setItem(LS_CURRENT, JSON.stringify(toSave));
+    } catch (e) {}
+  }
+  function loadHistory() { try { var r = localStorage.getItem(LS_HISTORY); if (r) history = JSON.parse(r) || []; } catch (e) { history = []; } }
+  function saveHistory() { try { localStorage.setItem(LS_HISTORY, JSON.stringify(history.slice(0, 10))); } catch (e) {} }
+  function loadPresets() { try { var r = localStorage.getItem(LS_PRESETS); if (r) presets = JSON.parse(r) || []; } catch (e) { presets = []; } }
+  function savePresets() { try { localStorage.setItem(LS_PRESETS, JSON.stringify(presets)); } catch (e) {} }
+
+  // ============ Utils ============
+  function isLight(hex) {
+    if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return false;
+    var r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+    return (0.299*r + 0.587*g + 0.114*b) / 255 > 0.5;
+  }
+  function hexToRgba(hex, a) {
+    if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return 'rgba(255,255,255,' + a + ')';
+    var r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
+  }
+  function showToast(msg, ms) {
+    var el = document.getElementById('toast');
+    el.textContent = msg; el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, ms || 2400);
+  }
+  function alignX(align, w, pad) {
+    if (align === 'left') return pad;
+    if (align === 'right') return w - pad;
+    return w / 2;
+  }
+  function hashText(str) {
+    var h = 0;
+    for (var i = 0; i < str.length; i++) { h = ((h << 5) - h) + str.charCodeAt(i); h = h | 0; }
+    return Math.abs(h);
+  }
+  function hslToHex(h, s, l) {
+    s /= 100; l /= 100;
+    var a = s * Math.min(l, 1 - l);
+    function f(n) {
+      var k = (n + h / 30) % 12;
+      var c = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+      return Math.round(255 * c).toString(16).padStart(2, '0');
+    }
+    return '#' + f(0) + f(8) + f(4);
+  }
+  function rgbToHex(r, g, b) {
+    return '#' + [r, g, b].map(function (v) {
+      var h = Math.round(Math.max(0, Math.min(255, v))).toString(16);
+      return h.length === 1 ? '0' + h : h;
+    }).join('');
+  }
+  function getFontList() {
+    var list = FONTS.slice();
+    customFontsRuntime.forEach(function (f) { list.push({ id: f.id, name: f.name, family: f.family }); });
+    return list;
+  }
+  function findFont(id) { return getFontList().find(function (x) { return x.id === id; }) || FONTS[0]; }
+
+  function getColors() {
+    if (state.palette === 'custom') {
+      var c1 = state.customColors.c1, c2 = state.customColors.c2;
+      var c3 = state.useC3 ? state.customColors.c3 : null;
+      return { c1: c1, c2: c2, c3: c3, text: isLight(c1) ? '#111111' : '#ffffff', sub: isLight(c1) ? 'rgba(17,17,17,.6)' : 'rgba(255,255,255,.7)' };
+    }
+    var p = PALETTES.find(function (x) { return x.id === state.palette; }) || PALETTES[0];
+    return { c1: p.bg[0], c2: p.bg[1], c3: p.bg[2] || null, text: p.text, sub: p.sub };
+  }
+
+  // ============ Inline formatting ============
+  function parseFormatted(text) {
+    if (!state.inlineFormat) return [{ text: text, style: '' }];
+    var result = [];
+    var re = /\*\*([^*]+)\*\*|\*([^*]+)\*|_([^_]+)_/g;
+    var last = 0, m;
+    while ((m = re.exec(text)) !== null) {
+      if (m.index > last) result.push({ text: text.slice(last, m.index), style: '' });
+      if (m[1] !== undefined) result.push({ text: m[1], style: 'bold' });
+      else if (m[2] !== undefined) result.push({ text: m[2], style: 'accent' });
+      else if (m[3] !== undefined) result.push({ text: m[3], style: 'italic' });
+      last = m.index + m[0].length;
+    }
+    if (last < text.length) result.push({ text: text.slice(last), style: '' });
+    return result;
+  }
+
+  function tokenizeWords(tokens) {
+    var words = [];
+    tokens.forEach(function (tk) {
+      var parts = tk.text.split(/(\s+)/);
+      parts.forEach(function (p) {
+        if (p === '') return;
+        words.push({ text: p, style: tk.style, isSpace: /^\s+$/.test(p) });
+      });
+    });
+    return words;
+  }
+
+  function wrapStyledWords(ctx, words, maxW, baseFont, baseSize, weight, color, accentColor, subColor) {
+    var lines = [];
+    var curLine = [];
+    var curW = 0;
+    function setFont(style, fakeBold, size) {
+      var f = findFont(baseFont);
+      var w = weight;
+      var fb = 0;
+      if (style === 'bold') {
+        if (baseFont === 'mono' || baseFont === 'serif') { w = 700; }
+        else w = Math.min(800, weight + 200);
+      }
+      if (baseFont === 'mono' || baseFont === 'serif') {
+        if (w >= 700) { fb = 0; w = 700; }
+        else if (w > 400) { fb = Math.max(0.4, size * (w - 400) / 4000); w = 400; }
+        else { w = 400; }
+      }
+      if (style === 'italic') {
+        ctx.font = 'italic ' + w + ' ' + size + 'px ' + f.family;
+      } else {
+        ctx.font = w + ' ' + size + 'px ' + f.family;
+      }
+      return fb;
+    }
+    words.forEach(function (word) {
+      var fb = setFont(word.style, 0, baseSize);
+      var w = ctx.measureText(word.text).width;
+      if (!word.isSpace && curW + w > maxW && curLine.length > 0) {
+        lines.push(curLine);
+        curLine = [];
+        curW = 0;
+      }
+      curLine.push({ text: word.text, style: word.style, width: w, fb: fb });
+      curW += w;
+    });
+    if (curLine.length) lines.push(curLine);
+    return lines;
+  }
+
+  function drawStyledLine(ctx, line, x, y, align, baseFont, baseSize, weight, color, accentColor) {
+    var totalW = 0;
+    line.forEach(function (t) { totalW += t.width; });
+    var startX;
+    if (align === 'center') startX = x - totalW / 2;
+    else if (align === 'right') startX = x - totalW;
+    else startX = x;
+    var cursorX = startX;
+    line.forEach(function (t) {
+      var f = findFont(baseFont);
+      var w = weight;
+      if (t.style === 'bold') {
+        if (baseFont === 'mono' || baseFont === 'serif') w = 700;
+        else w = Math.min(800, weight + 200);
+      }
+      var fontStyle = t.style === 'italic' ? 'italic ' : '';
+      ctx.font = fontStyle + w + ' ' + baseSize + 'px ' + f.family;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      if (t.style === 'accent') ctx.fillStyle = accentColor;
+      else ctx.fillStyle = color;
+      ctx.fillText(t.text, cursorX, y);
+      if (t.fb > 0) {
+        ctx.save();
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = ctx.fillStyle;
+        ctx.lineWidth = t.fb;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.strokeText(t.text, cursorX, y);
+        ctx.restore();
+      }
+      cursorX += t.width;
+    });
+  }
+
+  // ============ Rendering ============
+  function wrapText(ctx, text, maxW) {
+    var paragraphs = String(text).split('\n');
+    var lines = [];
+    for (var p = 0; p < paragraphs.length; p++) {
+      var para = paragraphs[p];
+      if (!para.trim()) { lines.push(''); continue; }
+      var words = para.split(/\s+/);
+      var line = '';
+      for (var i = 0; i < words.length; i++) {
+        var test = line ? line + ' ' + words[i] : words[i];
+        if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = words[i]; }
+        else line = test;
+      }
+      if (line) lines.push(line);
+    }
+    return lines;
+  }
+
+  function applyOrphanControl(ctx, lines, maxW) {
+    if (!state.orphanControl || lines.length < 2) return lines;
+    var lastLine = lines[lines.length - 1];
+    var lastW = ctx.measureText(lastLine).width;
+    if (lastW < maxW * 0.25 && lines[lines.length - 2]) {
+      var prev = lines[lines.length - 2];
+      var words = prev.split(' ');
+      if (words.length > 1) {
+        var moved = words.pop();
+        lines[lines.length - 2] = words.join(' ');
+        lines[lines.length - 1] = moved + ' ' + lastLine;
+      }
+    }
+    return lines;
+  }
+
+  function drawBackground(ctx, w, h, colors) {
+    if (state.transparentBg) {
+      if (bgImageObj) drawBgImage(ctx, w, h);
+      return;
+    }
+    var grad;
+    if (state.gradientType === 'radial') grad = ctx.createRadialGradient(w/2, h/2, 0, w/2, h/2, Math.max(w,h) * 0.7);
+    else if (state.gradientType === 'linear90') grad = ctx.createLinearGradient(0, 0, w, 0);
+    else grad = ctx.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, colors.c1);
+    if (colors.c3) { grad.addColorStop(0.5, colors.c3); grad.addColorStop(1, colors.c2); }
+    else grad.addColorStop(1, colors.c2);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+    if (bgImageObj) drawBgImage(ctx, w, h);
+  }
+
+  function drawBgImage(ctx, w, h) {
+    var img = bgImageObj;
+    var tr = state.bgTransform;
+    var cx = w/2 + (tr.x/100) * w;
+    var cy = h/2 + (tr.y/100) * h;
+    var sc = tr.scale / 100;
+    var rot = (tr.rotation || 0) * Math.PI / 180;
+    var ir = img.width / img.height;
+    var cr = w / h;
+    var bw, bh;
+    if (state.bgImageFit === 'cover') {
+      if (ir > cr) { bh = h; bw = bh * ir; } else { bw = w; bh = bw / ir; }
+    } else {
+      if (ir > cr) { bw = w; bh = w / ir; } else { bh = h; bw = h * ir; }
+    }
+    var dw = bw * sc, dh = bh * sc;
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (rot) ctx.rotate(rot);
+    ctx.drawImage(img, -dw/2, -dh/2, dw, dh);
+    ctx.restore();
+    var darken = state.imageDarken / 100;
+    if (darken > 0 && !state.transparentBg) {
+      ctx.fillStyle = 'rgba(0,0,0,' + darken + ')';
+      ctx.fillRect(0, 0, w, h);
+    }
+  }
+
+  function drawPattern(ctx, w, h, colors) {
+    if (state.pattern === 'none' || state.transparentBg) return;
+    ctx.save();
+    ctx.globalAlpha = 0.12;
+    ctx.fillStyle = colors.text;
+    ctx.strokeStyle = colors.text;
+    var step = Math.max(20, Math.round(Math.min(w, h) / 40));
+    if (state.pattern === 'dots') {
+      var dotR = Math.max(1, Math.min(w, h) / 900);
+      for (var y = step/2; y < h; y += step) for (var x = step/2; x < w; x += step) {
+        ctx.beginPath(); ctx.arc(x, y, dotR, 0, Math.PI*2); ctx.fill();
+      }
+    } else if (state.pattern === 'lines') {
+      ctx.lineWidth = Math.max(1, Math.min(w,h) / 700);
+      var spacing = step * 1.4;
+      for (var i = -h; i < w + h; i += spacing) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + h, h); ctx.stroke(); }
+    } else if (state.pattern === 'grid') {
+      ctx.lineWidth = Math.max(1, Math.min(w,h) / 800);
+      for (var x2 = 0; x2 < w; x2 += step) { ctx.beginPath(); ctx.moveTo(x2, 0); ctx.lineTo(x2, h); ctx.stroke(); }
+      for (var y2 = 0; y2 < h; y2 += step) { ctx.beginPath(); ctx.moveTo(0, y2); ctx.lineTo(w, y2); ctx.stroke(); }
+    } else if (state.pattern === 'noise') {
+      var count = Math.round(w * h / 800);
+      for (var n = 0; n < count; n++) {
+        var rx = Math.random() * w, ry = Math.random() * h, rr = Math.random() * 1.5 + 0.5;
+        ctx.globalAlpha = 0.08 + Math.random() * 0.1;
+        ctx.beginPath(); ctx.arc(rx, ry, rr, 0, Math.PI*2); ctx.fill();
+      }
+    } else if (state.pattern === 'circles') {
+      ctx.lineWidth = Math.max(1.5, Math.min(w,h) / 400);
+      var maxR = Math.max(w, h);
+      for (var r = step*2; r < maxR; r += step*2.2) { ctx.beginPath(); ctx.arc(w/2, h/2, r, 0, Math.PI*2); ctx.stroke(); }
+    } else if (state.pattern === 'waves') {
+      ctx.lineWidth = Math.max(1.5, Math.min(w,h) / 500);
+      var amp = step * 0.6, period = step * 3, vStep = step * 1.5;
+      for (var baseY = 0; baseY < h + vStep; baseY += vStep) {
+        ctx.beginPath();
+        for (var px = 0; px <= w; px += 4) {
+          var py = baseY + Math.sin(px / period * Math.PI * 2) * amp;
+          if (px === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawFrame(ctx, w, h, colors) {
+    if (state.frame === 'none' || state.transparentBg) return;
+    ctx.save();
+    ctx.strokeStyle = colors.text;
+    var m = Math.round(Math.min(w,h) * 0.03);
+    if (state.frame === 'thin') { ctx.globalAlpha = 0.7; ctx.lineWidth = Math.max(1, Math.min(w,h) / 500); ctx.strokeRect(m, m, w-m*2, h-m*2); }
+    else if (state.frame === 'thick') { ctx.globalAlpha = 0.85; ctx.lineWidth = Math.max(4, Math.min(w,h) / 90); ctx.strokeRect(m, m, w-m*2, h-m*2); }
+    else if (state.frame === 'inset') { ctx.globalAlpha = 0.35; var m2 = Math.round(Math.min(w,h) * 0.055); ctx.lineWidth = Math.max(2, Math.min(w,h) / 250); ctx.strokeRect(m2, m2, w-m2*2, h-m2*2); }
+    ctx.restore();
+  }
+
+  function applyTextStyle(ctx, size, fontId, weight, colors, align) {
+    var f = findFont(fontId);
+    var effWeight = weight, fakeBold = 0;
+    if (fontId === 'mono' || fontId === 'serif') {
+      if (weight >= 700) { effWeight = 700; fakeBold = weight > 700 ? Math.max(0.4, size * (weight - 700) / 4000) : 0; }
+      else if (weight > 400) { effWeight = 400; fakeBold = Math.max(0.4, size * (weight - 400) / 4000); }
+      else effWeight = 400;
+    }
+    ctx.font = effWeight + ' ' + size + 'px ' + f.family;
+    ctx.textAlign = align;
+    ctx.textBaseline = 'top';
+    ctx._fakeBold = fakeBold;
+    if (state.textShadow) { ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = size*0.15; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = size*0.05; }
+    else { ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0; }
+  }
+
+  function drawText(ctx, text, x, y) {
+    if (state.textGradient && !state.transparentBg) {
+      // Gradient text
+      var c = getColors();
+      var grad;
+      var bbox = ctx.measureText(text);
+      var gx0 = x, gy0 = y, gx1 = x + bbox.width, gy1 = y + (ctx._lastSize || 40);
+      grad = ctx.createLinearGradient(gx0, gy0, gx1, gy1);
+      grad.addColorStop(0, c.c1);
+      grad.addColorStop(1, c.c2);
+      ctx.save();
+      ctx.fillStyle = grad;
+      ctx.fillText(text, x, y);
+      ctx.restore();
+    } else {
+      ctx.fillText(text, x, y);
+    }
+    if (ctx._fakeBold > 0) {
+      ctx.save();
+      ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
+      ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = ctx._fakeBold; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      ctx.strokeText(text, x, y);
+      ctx.restore();
+    }
+  }
+
+  function drawTextWithPlate(ctx, text, x, y, size, align, colors) {
+    if (!state.textPlate || !bgImageObj) {
+      ctx.fillStyle = colors.text;
+      drawText(ctx, text, x, y);
+      return;
+    }
+    var m = ctx.measureText(text);
+    var pad = size * 0.3, tw = m.width, th = size * 1.1;
+    var rx = align === 'center' ? x - tw/2 : (align === 'right' ? x - tw : x);
+    ctx.save();
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(rx - pad, y - pad*0.5, tw + pad*2, th + pad);
+    ctx.restore();
+    ctx.fillStyle = colors.text;
+    drawText(ctx, text, x, y);
+  }
+
+  function getFontMultiplier() { return state.fontSize === 0 ? 1 : state.fontSize / 100; }
+  function getLineHeight() { return state.lineHeight / 100; }
+
+  function drawTextBlock(ctx, w, h, colors, text, hasAuthor, authorText, mode) {
+    var minSide = Math.min(w, h);
+    var mult = getFontMultiplier();
+    var lh = getLineHeight();
+    var align = state.textAlign;
+    var pad = Math.round(minSide * (state.padding / 100));
+    var maxW = w - pad * 2;
+    var aX = alignX(align, w, pad);
+
+    var textToDraw = text;
+    if (state.addQuotes) {
+      textToDraw = text.replace(/^[\s«"']+|[\s»"']+$/g, '');
+      textToDraw = '«' + textToDraw + '»';
+    }
+
+    var len = textToDraw.length;
+    var base = minSide * 0.052 * mult;
+    if (len < 25) base = minSide * 0.065 * mult;
+    else if (len > 110) base = minSide * 0.042 * mult;
+    else if (len > 180) base = minSide * 0.034 * mult;
+
+    var fontSize = Math.round(base);
+    var maxH = h - pad * 2;
+    var lines, lineHeight, authorSize;
+
+    if (state.inlineFormat) {
+      var tokens = parseFormatted(textToDraw);
+      var words = tokenizeWords(tokens);
+      var styledLines = null;
+      for (var iter = 0; iter < 30; iter++) {
+        applyTextStyle(ctx, fontSize, state.font, state.fontWeight, colors, align);
+        styledLines = wrapStyledWords(ctx, words, maxW, state.font, fontSize, state.fontWeight, colors.text, state.accentColor, colors.sub);
+        lineHeight = fontSize * lh;
+        authorSize = Math.round(fontSize * 0.45);
+        var authorBlock = hasAuthor ? (authorSize * 1.3 + fontSize * 0.6) : 0;
+        var totalH = styledLines.length * lineHeight + authorBlock;
+        if (totalH <= maxH && styledLines.length <= 8) break;
+        fontSize = Math.round(fontSize * 0.92);
+        if (fontSize < 14) break;
+      }
+      var authorBlockH2 = hasAuthor ? (authorSize * 1.3 + fontSize * 0.6) : 0;
+      var totalH2b = styledLines.length * lineHeight + authorBlockH2;
+      var startY2 = Math.max(pad, (h - totalH2b) / 2 + (state.textOffsetY / 100) * h);
+
+      styledLines.forEach(function (line, idx) {
+        drawStyledLine(ctx, line, aX, startY2 + idx * lineHeight, align, state.font, fontSize, state.fontWeight, colors.text, state.accentColor);
+      });
+      if (hasAuthor) {
+        var authorY2 = startY2 + styledLines.length * lineHeight + fontSize * 0.6;
+        applyTextStyle(ctx, authorSize, state.font, 500, colors, align);
+        ctx.fillStyle = colors.sub;
+        drawText(ctx, authorText, aX, authorY2);
+      }
+      return;
+    }
+
+    for (var iter = 0; iter < 30; iter++) {
+      applyTextStyle(ctx, fontSize, state.font, state.fontWeight, colors, align);
+      ctx._lastSize = fontSize;
+      lines = wrapText(ctx, textToDraw, maxW);
+      lines = applyOrphanControl(ctx, lines, maxW);
+      lineHeight = fontSize * lh;
+      authorSize = Math.round(fontSize * 0.45);
+      var authorBlock2 = hasAuthor ? (authorSize * 1.3 + fontSize * 0.6) : 0;
+      var totalH = lines.length * lineHeight + authorBlock2;
+      if (totalH <= maxH && lines.length <= 8) break;
+      fontSize = Math.round(fontSize * 0.92);
+      if (fontSize < 14) break;
+    }
+    var authorBlockH = hasAuthor ? (authorSize * 1.3 + fontSize * 0.6) : 0;
+    var totalH2 = lines.length * lineHeight + authorBlockH;
+    var startY = Math.max(pad, (h - totalH2) / 2 + (state.textOffsetY / 100) * h);
+
+    applyTextStyle(ctx, fontSize, state.font, state.fontWeight, colors, align);
+    ctx._lastSize = fontSize;
+    for (var i = 0; i < lines.length; i++) {
+      drawTextWithPlate(ctx, lines[i], aX, startY + i * lineHeight, fontSize, align, colors);
+    }
+    if (hasAuthor) {
+      var authorY = startY + lines.length * lineHeight + fontSize * 0.6;
+      applyTextStyle(ctx, authorSize, state.font, 500, colors, align);
+      ctx._lastSize = authorSize;
+      ctx.fillStyle = colors.sub;
+      drawText(ctx, authorText, aX, authorY);
+    }
+  }
+
+  function drawContent(ctx, w, h, colors) {
+    var minSide = Math.min(w, h);
+    var mult = getFontMultiplier();
+    var lh = getLineHeight();
+    var align = state.textAlign;
+    var pad = Math.round(minSide * (state.padding / 100));
+    var maxW = w - pad * 2;
+    var aX = alignX(align, w, pad);
+
+    if (state.textMask && bgImageObj && (state.mode === 'quote' || state.mode === 'minimal')) {
+      var tText = state.text;
+      if (state.addQuotes) { tText = tText.replace(/^[\s«"']+|[\s»"']+$/g, ''); tText = '«' + tText + '»'; }
+      var fontSize = Math.round(minSide * 0.08 * mult);
+      var lines2;
+      for (var iter = 0; iter < 30; iter++) {
+        applyTextStyle(ctx, fontSize, state.font, state.fontWeight, colors, align);
+        lines2 = wrapText(ctx, tText, maxW);
+        lineHeight = fontSize * lh;
+        var totalH = lines2.length * lineHeight;
+        if (totalH <= h - pad * 2 && lines2.length <= 8) break;
+        fontSize = Math.round(fontSize * 0.92);
+        if (fontSize < 14) break;
+      }
+      var lineHeight2 = fontSize * lh;
+      var startY2 = (h - lines2.length * lineHeight2) / 2 + (state.textOffsetY / 100) * h;
+
+      var tmp = document.createElement('canvas');
+      tmp.width = w; tmp.height = h;
+      var tctx = tmp.getContext('2d');
+      tctx.font = state.fontWeight + ' ' + fontSize + 'px ' + findFont(state.font).family;
+      tctx.textAlign = align;
+      tctx.textBaseline = 'top';
+      tctx.fillStyle = '#fff';
+      for (var i = 0; i < lines2.length; i++) {
+        tctx.fillText(lines2[i], aX, startY2 + i * lineHeight2);
+      }
+      var patCanvas = document.createElement('canvas');
+      patCanvas.width = w; patCanvas.height = h;
+      var pctx = patCanvas.getContext('2d');
+      var ir = bgImageObj.width / bgImageObj.height;
+      var cr = w / h;
+      var bw, bh;
+      if (ir > cr) { bh = h; bw = bh * ir; } else { bw = w; bh = bw / ir; }
+      pctx.drawImage(bgImageObj, (w - bw) / 2, (h - bh) / 2, bw, bh);
+      pctx.globalCompositeOperation = 'destination-in';
+      pctx.drawImage(tmp, 0, 0);
+      ctx.drawImage(patCanvas, 0, 0);
+      return;
+    }
+
+    if (state.mode === 'quote') {
+      drawTextBlock(ctx, w, h, colors, state.text, !!(state.author && state.author.trim()), state.author, 'quote');
+    } else if (state.mode === 'thesis') {
+      var title = (state.title || '').trim();
+      var subtitle = (state.subtitle || '').trim();
+      var author = (state.author || '').trim();
+      var titleSize = Math.round(minSide * 0.075 * mult);
+      var subSize = Math.round(minSide * 0.038 * mult);
+      var authorSize2 = Math.round(minSide * 0.022 * mult);
+      var y = pad + (state.textOffsetY / 100) * h;
+      if (y < pad) y = pad;
+      if (title) {
+        applyTextStyle(ctx, titleSize, state.accentFont, state.fontWeight, colors, align);
+        ctx._lastSize = titleSize;
+        ctx.fillStyle = colors.text;
+        var tl = wrapText(ctx, title, maxW);
+        var tlh = titleSize * lh;
+        for (var ti = 0; ti < tl.length; ti++) { drawText(ctx, tl[ti], aX, y); y += tlh; }
+        y += titleSize * 0.4;
+      }
+      if (subtitle) {
+        applyTextStyle(ctx, subSize, state.font, 500, colors, align);
+        ctx._lastSize = subSize;
+        ctx.fillStyle = colors.text;
+        var sl = wrapText(ctx, subtitle, maxW);
+        var slh = subSize * lh;
+        for (var si = 0; si < sl.length; si++) { drawText(ctx, sl[si], aX, y); y += slh; }
+      }
+      if (author) {
+        applyTextStyle(ctx, authorSize2, state.font, 500, colors, align);
+        ctx._lastSize = authorSize2;
+        ctx.fillStyle = colors.sub;
+        drawText(ctx, author, aX, h - pad - authorSize2);
+      }
+    } else if (state.mode === 'number') {
+      var numVal = (state.numberValue || '42%').trim();
+      var numLbl = (state.numberLabel || '').trim();
+      var numAuthor = (state.author || '').trim();
+      var numSize = Math.round(minSide * 0.28 * mult);
+      var lblSize = Math.round(minSide * 0.045 * mult);
+      var authorSize3 = Math.round(minSide * 0.025 * mult);
+      applyTextStyle(ctx, numSize, state.accentFont, 800, colors, align);
+      ctx._lastSize = numSize;
+      var numH = numSize * 0.9;
+      var lblH = 0;
+      if (numLbl) { applyTextStyle(ctx, lblSize, state.font, 500, colors, align); var lblLines = wrapText(ctx, numLbl, maxW); lblH = lblLines.length * lblSize * lh; }
+      var authH = numAuthor ? (authorSize3 * 1.4 + numSize * 0.15) : 0;
+      var totalBlockH = numH + (numLbl ? numSize * 0.1 + lblH : 0) + authH;
+      var blockY = (h - totalBlockH) / 2 + (state.textOffsetY / 100) * h;
+      applyTextStyle(ctx, numSize, state.accentFont, 800, colors, align);
+      ctx._lastSize = numSize;
+      ctx.fillStyle = colors.text;
+      drawText(ctx, numVal, aX, blockY);
+      var cursorY = blockY + numH;
+      if (numLbl) {
+        cursorY += numSize * 0.1;
+        applyTextStyle(ctx, lblSize, state.font, 500, colors, align);
+        ctx._lastSize = lblSize;
+        ctx.fillStyle = colors.sub;
+        var ll = wrapText(ctx, numLbl, maxW);
+        for (var li = 0; li < ll.length; li++) { drawText(ctx, ll[li], aX, cursorY); cursorY += lblSize * lh; }
+      }
+      if (numAuthor) {
+        cursorY += numSize * 0.15;
+        applyTextStyle(ctx, authorSize3, state.font, 500, colors, align);
+        ctx._lastSize = authorSize3;
+        ctx.fillStyle = colors.sub;
+        drawText(ctx, numAuthor, aX, cursorY);
+      }
+    } else if (state.mode === 'list') {
+      var lTitle = (state.listTitle || '').trim();
+      var items = (state.listItems || '').split('\n').map(function (s) { return s.trim(); }).filter(function (s) { return s; });
+      var lAuthor = (state.author || '').trim();
+      var lTitleSize = Math.round(minSide * 0.06 * mult);
+      var itemSize = Math.round(minSide * 0.036 * mult);
+      var lAuthorSize = Math.round(minSide * 0.025 * mult);
+      var cbSize = itemSize * 0.75;
+      applyTextStyle(ctx, itemSize, state.font, 500, colors, 'left');
+      var maxContentW = 0;
+      items.forEach(function (item) {
+        var lns = wrapText(ctx, item, maxW - cbSize - itemSize * 0.5);
+        lns.forEach(function (l) { var w2 = ctx.measureText(l).width; if (w2 > maxContentW) maxContentW = w2; });
+      });
+      var blockW = cbSize + itemSize * 0.5 + maxContentW;
+      var listX;
+      if (align === 'right') listX = w - pad - blockW;
+      else if (align === 'center') listX = (w - blockW) / 2;
+      else listX = pad;
+      if (listX < pad) listX = pad;
+      var curY = pad + (state.textOffsetY / 100) * h;
+      if (curY < pad) curY = pad;
+      if (lTitle) {
+        applyTextStyle(ctx, lTitleSize, state.accentFont, state.fontWeight, colors, align);
+        ctx._lastSize = lTitleSize;
+        ctx.fillStyle = colors.text;
+        var ltl = wrapText(ctx, lTitle, maxW);
+        var ltlh = lTitleSize * lh;
+        for (var lti = 0; lti < ltl.length; lti++) { drawText(ctx, ltl[lti], aX, curY); curY += ltlh; }
+        curY += lTitleSize * 0.5;
+      }
+      applyTextStyle(ctx, itemSize, state.font, 500, colors, 'left');
+      ctx._lastSize = itemSize;
+      for (var ii = 0; ii < items.length; ii++) {
+        ctx.fillStyle = colors.text;
+        var cbX = listX;
+        var cbY = curY + (itemSize - cbSize) / 2;
+        ctx.strokeStyle = colors.text;
+        ctx.lineWidth = Math.max(1.5, itemSize / 24);
+        ctx.beginPath(); ctx.rect(cbX, cbY, cbSize, cbSize); ctx.stroke();
+        if (ii === 0) {
+          ctx.beginPath();
+          ctx.moveTo(cbX + cbSize*0.2, cbY + cbSize*0.5);
+          ctx.lineTo(cbX + cbSize*0.45, cbY + cbSize*0.75);
+          ctx.lineTo(cbX + cbSize*0.8, cbY + cbSize*0.25);
+          ctx.stroke();
+        }
+        var textX = cbX + cbSize + itemSize * 0.5;
+        var textMaxW = maxW - cbSize - itemSize * 0.5;
+        var itemLines = wrapText(ctx, items[ii], textMaxW);
+        for (var il = 0; il < itemLines.length; il++) drawText(ctx, itemLines[il], textX, curY + il * itemSize * lh);
+        curY += itemSize * lh * itemLines.length + itemSize * 0.35;
+      }
+      if (lAuthor) {
+        applyTextStyle(ctx, lAuthorSize, state.font, 500, colors, align);
+        ctx._lastSize = lAuthorSize;
+        ctx.fillStyle = colors.sub;
+        drawText(ctx, lAuthor, aX, h - pad - lAuthorSize);
+      }
+    } else if (state.mode === 'minimal') {
+      var mText = (state.text || '').trim();
+      if (state.addQuotes) { mText = mText.replace(/^[\s«"']+|[\s»"']+$/g, ''); mText = '«' + mText + '»'; }
+      var mAuthor = (state.author || '').trim();
+      var mSize = Math.round(minSide * 0.035 * mult);
+      var mAuthorSize = Math.round(minSide * 0.022 * mult);
+      applyTextStyle(ctx, mSize, state.font, 500, colors, align);
+      ctx._lastSize = mSize;
+      var ml = wrapText(ctx, mText, maxW);
+      var mlh = mSize * lh;
+      var totalMH = ml.length * mlh + (mAuthor ? mAuthorSize * 1.4 + mSize * 0.4 : 0);
+      var startMY = h - pad - totalMH + (state.textOffsetY / 100) * h;
+      if (startMY < pad) startMY = pad;
+      for (var mi = 0; mi < ml.length; mi++) { ctx.fillStyle = colors.text; drawText(ctx, ml[mi], aX, startMY + mi * mlh); }
+      if (mAuthor) {
+        var maY = startMY + ml.length * mlh + mSize * 0.4;
+        applyTextStyle(ctx, mAuthorSize, state.font, 500, colors, align);
+        ctx._lastSize = mAuthorSize;
+        ctx.fillStyle = colors.sub;
+        drawText(ctx, mAuthor, aX, maY);
+      }
+    }
+  }
+
+  function drawLogo(ctx, w, h) {
+    if (!logoImageObj) return;
+    var minSide = Math.min(w, h);
+    var size = Math.round(minSide * (state.logoScale / 100));
+    var pad = Math.round(minSide * 0.04);
+    var img = logoImageObj;
+    var ratio = img.width / img.height;
+    var lw, lh;
+    if (ratio >= 1) { lw = size; lh = size / ratio; } else { lh = size; lw = size * ratio; }
+    var x, y;
+    if (state.logoCorner === 'tl') { x = pad; y = pad; }
+    else if (state.logoCorner === 'tr') { x = w - pad - lw; y = pad; }
+    else if (state.logoCorner === 'bl') { x = pad; y = h - pad - lh; }
+    else { x = w - pad - lw; y = h - pad - lh; }
+    ctx.save();
+    ctx.globalAlpha = state.logoOpacity / 100;
+    ctx.drawImage(img, x, y, lw, lh);
+    ctx.restore();
+  }
+
+  function drawQR(ctx, w, h) {
+    if (!state.qrEnabled || !state.qrText || !state.qrText.trim()) return;
+    var qr = qrMake(state.qrText.trim());
+    if (!qr) return;
+    var minSide = Math.min(w, h);
+    var size = Math.round(minSide * (state.qrScale / 100));
+    var pad = Math.round(minSide * 0.04);
+    var cellSize = size / qr.size;
+    var totalSize = Math.ceil(qr.size * cellSize);
+    var x, y;
+    if (state.qrCorner === 'tl') { x = pad; y = pad; }
+    else if (state.qrCorner === 'tr') { x = w - pad - totalSize; y = pad; }
+    else if (state.qrCorner === 'bl') { x = pad; y = h - pad - totalSize; }
+    else { x = w - pad - totalSize; y = h - pad - totalSize; }
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x - pad * 0.3, y - pad * 0.3, totalSize + pad * 0.6, totalSize + pad * 0.6);
+    ctx.fillStyle = '#000000';
+    for (var row = 0; row < qr.size; row++) {
+      for (var col = 0; col < qr.size; col++) {
+        if (qr.matrix[row][col]) {
+          var px = x + col * cellSize;
+          var py = y + row * cellSize;
+          ctx.fillRect(Math.floor(px), Math.floor(py), Math.ceil(cellSize) + 0.5, Math.ceil(cellSize) + 0.5);
+        }
+      }
+    }
+  }
+
+  function drawWatermark(ctx, w, h, colors) {
+    var wm = (state.watermark || '').trim();
+    if (!wm) return;
+    var minSide = Math.min(w, h);
+    var size = Math.round(minSide * 0.018);
+    if (size < 12) size = 12;
+    var pad = Math.round(minSide * 0.04);
+    var f = findFont(state.font);
+    ctx.save();
+    ctx.font = '500 ' + size + 'px ' + f.family;
+    ctx.fillStyle = colors.text.startsWith('#') ? hexToRgba(colors.text, 0.55) : colors.sub;
+    ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
+    var corner = state.watermarkCorner;
+    var x, y;
+    if (corner === 'tl') { ctx.textAlign = 'left'; x = pad; y = pad; }
+    else if (corner === 'tr') { ctx.textAlign = 'right'; x = w - pad; y = pad; }
+    else if (corner === 'bl') { ctx.textAlign = 'left'; x = pad; y = h - pad - size; }
+    else { ctx.textAlign = 'right'; x = w - pad; y = h - pad - size; }
+    ctx.textBaseline = 'top';
+    ctx.fillText(wm, x, y);
+    ctx.restore();
+  }
+
+  function renderToCanvas(canvasEl, fmtId) {
+    var fmt = FORMATS.find(function (f) { return f.id === (fmtId || state.format); }) || FORMATS[0];
+    var colors = getColors();
+    canvasEl.width = fmt.w;
+    canvasEl.height = fmt.h;
+    var ctx = canvasEl.getContext('2d');
+    ctx.clearRect(0, 0, fmt.w, fmt.h);
+    drawBackground(ctx, fmt.w, fmt.h, colors);
+    drawPattern(ctx, fmt.w, fmt.h, colors);
+    drawFrame(ctx, fmt.w, fmt.h, colors);
+    drawContent(ctx, fmt.w, fmt.h, colors);
+    drawLogo(ctx, fmt.w, fmt.h);
+    drawQR(ctx, fmt.w, fmt.h);
+    drawWatermark(ctx, fmt.w, fmt.h, colors);
+    return fmt;
+  }
+
+  function render() {
+    var fmt = renderToCanvas(canvas, state.format);
+    document.getElementById('previewInfo').textContent = fmt.w + '×' + fmt.h + ' · ' + fmt.desc;
+    checkContrast();
+  }
+
+  function checkContrast() {
+    var colors = getColors();
+    var el = document.getElementById('contrastWarn');
+    el.innerHTML = '';
+    if (state.transparentBg || !colors.text.startsWith('#')) return;
+    var c1 = parseColor(colors.c1);
+    var c2 = parseColor(colors.c2);
+    if (!c1 || !c2) return;
+    var midR = (c1[0] + c2[0]) / 2;
+    var midG = (c1[1] + c2[1]) / 2;
+    var midB = (c1[2] + c2[2]) / 2;
+    var textRGB = parseColor(colors.text);
+    if (!textRGB) return;
+    function lum(r, g, b) {
+      var a = [r, g, b].map(function (v) {
+        v /= 255;
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+      });
+      return a[0] * 0.2126 + a[1] * 0.7152 + a[2] * 0.0722;
+    }
+    var l1 = lum(midR, midG, midB);
+    var l2 = lum(textRGB[0], textRGB[1], textRGB[2]);
+    var contrast = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    if (contrast < 3) {
+      var div = document.createElement('div');
+      div.className = 'contrast-warn';
+      div.innerHTML = '⚠️ Текст плохо читается (контраст ' + contrast.toFixed(1) + '). Попробуйте добавить тень или подложку.';
+      el.appendChild(div);
+    }
+  }
+
+  function parseColor(c) {
+    if (!c) return null;
+    if (c.startsWith('#')) {
+      if (c.length === 4) return [parseInt(c[1]+c[1], 16), parseInt(c[2]+c[2], 16), parseInt(c[3]+c[3], 16)];
+      return [parseInt(c.slice(1,3), 16), parseInt(c.slice(3,5), 16), parseInt(c.slice(5,7), 16)];
+    }
+    return null;
+  }
+
+  var rafPending = false;
+  function scheduleRender() {
+    saveState();
+    if (rafPending) return;
+    rafPending = true;
+    requestAnimationFrame(function () { rafPending = false; render(); });
+  }
+
+  // ============ UI builders ============
+  function buildChips(containerId, items, prop, customGetter) {
+    var box = document.getElementById(containerId);
+    box.innerHTML = '';
+    var list = customGetter ? customGetter() : items;
+    list.forEach(function (item) {
+      var el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'chip' + (state[prop] === item.id ? ' active' : '');
+      el.textContent = item.name;
+      el.addEventListener('click', function () {
+        state[prop] = item.id;
+        buildChips(containerId, items, prop, customGetter);
+        scheduleRender();
+      });
+      box.appendChild(el);
+    });
+  }
+
+  function buildPalettes() {
+    var box = document.getElementById('palettes');
+    box.innerHTML = '';
+    PALETTES.forEach(function (p) {
+      var el = document.createElement('div');
+      el.className = 'palette' + (state.palette === p.id ? ' active' : '');
+      el.title = p.name;
+      el.style.background = 'linear-gradient(135deg, ' + p.bg[0] + ', ' + p.bg[1] + ')';
+      el.addEventListener('click', function () {
+        state.palette = p.id; buildPalettes(); updateCustomPaletteUI(); scheduleRender();
+      });
+      box.appendChild(el);
+    });
+    var cust = document.createElement('div');
+    cust.className = 'palette custom' + (state.palette === 'custom' ? ' active' : '');
+    cust.title = 'Своя палитра';
+    cust.addEventListener('click', function () {
+      state.palette = 'custom'; buildPalettes(); updateCustomPaletteUI(); scheduleRender();
+    });
+    box.appendChild(cust);
+  }
+  function updateCustomPaletteUI() {
+    document.getElementById('customPaletteUI').classList.toggle('hidden', state.palette !== 'custom');
+  }
+
+  function buildModes() {
+    var box = document.getElementById('modes');
+    box.innerHTML = '';
+    MODES.forEach(function (m) {
+      var el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'chip' + (state.mode === m.id ? ' active' : '');
+      el.textContent = m.name;
+      el.addEventListener('click', function () {
+        state.mode = m.id; buildModes(); buildContentFields(); scheduleRender();
+      });
+      box.appendChild(el);
+    });
+  }
+
+  function buildContentFields() {
+    var box = document.getElementById('contentFields');
+    box.innerHTML = '';
+    function addField(labelText, id, value, isTextarea, placeholder) {
+      var lbl = document.createElement('label');
+      lbl.textContent = labelText;
+      box.appendChild(lbl);
+      var el = document.createElement(isTextarea ? 'textarea' : 'input');
+      if (!isTextarea) el.type = 'text';
+      el.id = id;
+      el.value = value || '';
+      el.placeholder = placeholder || '';
+      el.addEventListener('input', function () { state[id] = el.value; scheduleRender(); });
+      box.appendChild(el);
+    }
+    if (state.mode === 'quote') {
+      addField('Текст цитаты', 'text', state.text, true, 'Введите цитату...');
+      addField('Автор', 'author', state.author, false, '— Неизвестный');
+    } else if (state.mode === 'thesis') {
+      addField('Заголовок', 'title', state.title, false, 'Крупный заголовок');
+      addField('Основной текст', 'subtitle', state.subtitle, true, 'Текст под заголовком');
+      addField('Автор', 'author', state.author, false, 'Опционально');
+    } else if (state.mode === 'number') {
+      addField('Число / значение', 'numberValue', state.numberValue, false, '42%');
+      addField('Подпись', 'numberLabel', state.numberLabel, false, 'выполнено задач');
+      addField('Автор (опционально)', 'author', state.author, false, 'январь 2026');
+    } else if (state.mode === 'list') {
+      addField('Заголовок', 'listTitle', state.listTitle, false, 'Мои цели на год');
+      addField('Пункты списка (по одному на строку)', 'listItems', state.listItems, true, 'Первый пункт\nВторой пункт');
+      addField('Автор', 'author', state.author, false, 'Опционально');
+    } else if (state.mode === 'minimal') {
+      addField('Текст', 'text', state.text, true, 'Короткая мысль...');
+      addField('Автор', 'author', state.author, false, 'Опционально');
+    }
+  }
+
+  function renderCustomFontsList() {
+    var box = document.getElementById('customFontsList');
+    box.innerHTML = '';
+    if (!customFontsRuntime.length) return;
+    customFontsRuntime.forEach(function (f, idx) {
+      var row = document.createElement('div');
+      row.className = 'custom-font-row';
+      var nm = document.createElement('span');
+      nm.className = 'custom-font-name';
+      nm.textContent = f.name;
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'custom-font-del';
+      del.title = 'Убрать шрифт';
+      del.textContent = '×';
+      del.addEventListener('click', function () {
+        customFontsRuntime.splice(idx, 1);
+        try { document.fonts.delete(f.fontFace); } catch (e) {}
+        if (state.font === f.id) state.font = 'sans';
+        if (state.accentFont === f.id) state.accentFont = 'serif';
+        renderCustomFontsList();
+        rebuildFontChips();
+        scheduleRender();
+        showToast('Шрифт убран');
+      });
+      row.appendChild(nm); row.appendChild(del); box.appendChild(row);
+    });
+  }
+  function rebuildFontChips() {
+    buildChips('fonts', FONTS, 'font', getFontList);
+    buildChips('accentFonts', FONTS, 'accentFont', getFontList);
+  }
+
+  function loadCustomFont(file) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var family = 'UserFont_' + Date.now();
+        var fontFace = new FontFace(family, reader.result);
+        fontFace.load().then(function (loaded) {
+          document.fonts.add(loaded);
+          var id = 'custom_' + Date.now();
+          var name = file.name.replace(/\.[^.]+$/, '');
+          customFontsRuntime.push({ id: id, name: name, family: family, fontFace: loaded });
+          renderCustomFontsList();
+          rebuildFontChips();
+          scheduleRender();
+          showToast('Шрифт загружен: ' + name);
+        }).catch(function () { showToast('Не удалось загрузить шрифт'); });
+      } catch (e) { showToast('Не удалось загрузить шрифт'); }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function loadLogo(file) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () { logoImageObj = img; state.logoImage = true; scheduleRender(); showToast('Логотип загружен'); };
+      img.onerror = function () { showToast('Не удалось загрузить картинку'); };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function pickAutoPalette() {
+    var src = state.text || state.title || 'default';
+    var h = hashText(src);
+    var hue1 = h % 360;
+    var hue2 = (hue1 + 40 + (h % 60)) % 360;
+    var hue3 = (hue1 + 180) % 360;
+    state.palette = 'custom';
+    state.customColors = { c1: hslToHex(hue1, 65, 52), c2: hslToHex(hue2, 70, 26), c3: hslToHex(hue3, 55, 45) };
+    state.useC3 = false;
+    state.gradientType = 'linear45';
+    rebuildAllUI();
+    scheduleRender();
+    showToast('Палитра подобрана из текста');
+  }
+
+  function pickPaletteFromImage() {
+    if (!bgImageObj) { showToast('Сначала загрузите фоновую картинку'); return; }
+    var tmp = document.createElement('canvas');
+    var maxSide = 100;
+    var ratio = bgImageObj.width / bgImageObj.height;
+    var tw, th;
+    if (ratio >= 1) { tw = maxSide; th = Math.round(maxSide / ratio); }
+    else { th = maxSide; tw = Math.round(maxSide * ratio); }
+    tmp.width = tw; tmp.height = th;
+    var tctx = tmp.getContext('2d');
+    tctx.drawImage(bgImageObj, 0, 0, tw, th);
+    var imgData;
+    try { imgData = tctx.getImageData(0, 0, tw, th); } catch (e) { showToast('Не удалось прочитать картинку'); return; }
+    var data = imgData.data;
+    var buckets = {};
+    for (var i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 100) continue;
+      var r = Math.floor(data[i] / 32) * 32;
+      var g = Math.floor(data[i + 1] / 32) * 32;
+      var b = Math.floor(data[i + 2] / 32) * 32;
+      var key = r + ',' + g + ',' + b;
+      if (!buckets[key]) buckets[key] = { r: 0, g: 0, b: 0, count: 0 };
+      buckets[key].r += data[i];
+      buckets[key].g += data[i + 1];
+      buckets[key].b += data[i + 2];
+      buckets[key].count++;
+    }
+    var sorted = Object.keys(buckets).map(function (k) {
+      var b = buckets[k];
+      return { r: b.r / b.count, g: b.g / b.count, b: b.b / b.count, count: b.count };
+    }).sort(function (a, b) { return b.count - a.count; });
+    if (sorted.length < 2) { showToast('Не удалось извлечь цвета'); return; }
+    var picked = [sorted[0]];
+    for (var i = 1; i < sorted.length && picked.length < 3; i++) {
+      var cand = sorted[i];
+      var tooClose = picked.some(function (p) {
+        return Math.abs(p.r - cand.r) + Math.abs(p.g - cand.g) + Math.abs(p.b - cand.b) < 90;
+      });
+      if (!tooClose) picked.push(cand);
+    }
+    while (picked.length < 3) picked.push(picked[picked.length - 1]);
+    picked.sort(function (a, b) { return (a.r + a.g + a.b) - (b.r + b.g + b.b); });
+    var c1 = rgbToHex(picked[2].r, picked[2].g, picked[2].b);
+    var c2 = rgbToHex(picked[0].r, picked[0].g, picked[0].b);
+    var c3 = rgbToHex(picked[1].r, picked[1].g, picked[1].b);
+    state.palette = 'custom';
+    state.customColors = { c1: c1, c2: c2, c3: c3 };
+    state.useC3 = true;
+    state.gradientType = 'linear45';
+    rebuildAllUI();
+    scheduleRender();
+    showToast('Палитра взята из картинки');
+  }
+
+  function dailyQuote() {
+    var now = new Date();
+    var dayKey = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+    var h = hashText(String(dayKey));
+    var q = QUOTES[h % QUOTES.length];
+    state.mode = 'quote';
+    state.text = q.text;
+    state.author = '— ' + q.author;
+    var ph = hashText(q.text + ':' + dayKey);
+    var hue1 = ph % 360;
+    var hue2 = (hue1 + 40 + (ph % 60)) % 360;
+    var hue3 = (hue1 + 180) % 360;
+    state.palette = 'custom';
+    state.customColors = { c1: hslToHex(hue1, 65, 52), c2: hslToHex(hue2, 70, 26), c3: hslToHex(hue3, 55, 45) };
+    state.useC3 = false;
+    state.gradientType = 'linear45';
+    rebuildAllUI();
+    scheduleRender();
+    showToast('Цитата дня загружена');
+  }
+
+  function sharePoster() {
+    if (!navigator.canShare) { showToast('Поделиться не поддерживается'); return; }
+    var isJpeg = state.exportFormat === 'jpeg';
+    var format = isJpeg ? 'image/jpeg' : 'image/png';
+    var ext = isJpeg ? 'jpg' : 'png';
+    var quality = isJpeg ? state.jpegQuality / 100 : undefined;
+    canvas.toBlob(function (blob) {
+      var file = new File([blob], 'poster.' + ext, { type: format });
+      if (!navigator.canShare({ files: [file] })) { showToast('Поделиться файлом не поддерживается'); return; }
+      navigator.share({ files: [file], title: 'Постер' }).catch(function () {});
+    }, format, quality);
+  }
+
+  // ============ Presets ============
+  function renderPresets() {
+    var box = document.getElementById('presetsList');
+    box.innerHTML = '';
+    if (!presets.length) { box.innerHTML = '<div class="empty-note">Пресетов пока нет</div>'; return; }
+    presets.forEach(function (p, idx) {
+      var row = document.createElement('div');
+      row.className = 'preset-row';
+      var nm = document.createElement('span');
+      nm.className = 'preset-name';
+      nm.textContent = p.name + (p.data._hasImages ? ' 🖼️' : '');
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'preset-del';
+      del.title = 'Удалить пресет';
+      del.textContent = '×';
+      del.addEventListener('click', function (e) {
+        e.stopPropagation();
+        presets.splice(idx, 1);
+        savePresets();
+        renderPresets();
+        showToast('Пресет удалён');
+      });
+      row.appendChild(nm); row.appendChild(del);
+      row.addEventListener('click', function () {
+        Object.assign(state, p.data);
+        if (!state.bgTransform) state.bgTransform = { x: 0, y: 0, scale: 100, rotation: 0 };
+        if (p.bgImageData) {
+          var img = new Image();
+          img.onload = function () { bgImageObj = img; scheduleRender(); };
+          img.src = p.bgImageData;
+        }
+        if (p.logoImageData) {
+          var img2 = new Image();
+          img2.onload = function () { logoImageObj = img2; scheduleRender(); };
+          img2.src = p.logoImageData;
+        }
+        rebuildAllUI();
+        scheduleRender();
+        showToast('Пресет «' + p.name + '» применён');
+      });
+      box.appendChild(row);
+    });
+  }
+
+  function savePreset() {
+    var name = prompt('Название пресета:');
+    if (!name || !name.trim()) return;
+    var toSave = {
+      palette: state.palette,
+      customColors: JSON.parse(JSON.stringify(state.customColors)),
+      gradientType: state.gradientType, useC3: state.useC3,
+      pattern: state.pattern, frame: state.frame,
+      textShadow: state.textShadow, textPlate: state.textPlate,
+      textMask: state.textMask, textGradient: state.textGradient,
+      transparentBg: state.transparentBg,
+      bgImageFit: state.bgImageFit,
+      bgTransform: JSON.parse(JSON.stringify(state.bgTransform)),
+      imageDarken: state.imageDarken,
+      logoCorner: state.logoCorner, logoScale: state.logoScale, logoOpacity: state.logoOpacity,
+      font: state.font, accentFont: state.accentFont,
+      fontSize: state.fontSize, lineHeight: state.lineHeight, padding: state.padding,
+      textOffsetY: state.textOffsetY, fontWeight: state.fontWeight, textAlign: state.textAlign,
+      format: state.format
+    };
+    var entry = { name: name.trim(), data: toSave };
+    var includeImages = false;
+    if (bgImageObj || logoImageObj) {
+      includeImages = confirm('Сохранить фон и логотип в пресете?\n(пресет станет больше, но перенесёт все настройки)');
+    }
+    if (includeImages) {
+      toSave._hasImages = true;
+      if (bgImageObj) {
+        var bc = document.createElement('canvas');
+        bc.width = Math.min(400, bgImageObj.width);
+        bc.height = Math.round(bc.width / (bgImageObj.width / bgImageObj.height));
+        bc.getContext('2d').drawImage(bgImageObj, 0, 0, bc.width, bc.height);
+        entry.bgImageData = bc.toDataURL('image/jpeg', 0.7);
+      }
+      if (logoImageObj) entry.logoImageData = logoImageObj.src;
+    }
+    presets.push(entry);
+    savePresets();
+    renderPresets();
+    showToast('Пресет «' + name + '» сохранён');
+  }
+
+  // ============ History ============
+  function renderHistory() {
+    var box = document.getElementById('historyList');
+    box.innerHTML = '';
+    if (!history.length) { box.innerHTML = '<div class="empty-note" style="grid-column: 1/-1;">История пуста</div>'; return; }
+    history.forEach(function (h, idx) {
+      var item = document.createElement('div');
+      item.className = 'history-item';
+      item.title = 'Загрузить всё';
+      var img = document.createElement('img');
+      img.src = h.thumb; img.alt = '';
+      item.appendChild(img);
+      var tbtn = document.createElement('button');
+      tbtn.type = 'button';
+      tbtn.className = 'history-text-btn';
+      tbtn.textContent = 'T';
+      tbtn.title = 'Только текст';
+      tbtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (h.data.text !== undefined) state.text = h.data.text;
+        if (h.data.author !== undefined) state.author = h.data.author;
+        if (h.data.title !== undefined) state.title = h.data.title;
+        if (h.data.subtitle !== undefined) state.subtitle = h.data.subtitle;
+        if (h.data.numberValue !== undefined) state.numberValue = h.data.numberValue;
+        if (h.data.numberLabel !== undefined) state.numberLabel = h.data.numberLabel;
+        if (h.data.listTitle !== undefined) state.listTitle = h.data.listTitle;
+        if (h.data.listItems !== undefined) state.listItems = h.data.listItems;
+        buildContentFields();
+        scheduleRender();
+        showToast('Текст восстановлен');
+      });
+      item.appendChild(tbtn);
+      item.addEventListener('click', function () {
+        Object.assign(state, h.data);
+        if (!state.bgTransform) state.bgTransform = { x: 0, y: 0, scale: 100, rotation: 0 };
+        rebuildAllUI();
+        scheduleRender();
+        showToast('Состояние из истории загружено');
+      });
+      box.appendChild(item);
+    });
+  }
+
+  function addToHistory() {
+    var thumbCanvas = document.createElement('canvas');
+    var fmt = FORMATS.find(function (f) { return f.id === state.format; }) || FORMATS[0];
+    var ratio = fmt.w / fmt.h;
+    var tw, th;
+    if (ratio >= 1) { tw = 240; th = Math.round(240 / ratio); } else { th = 240; tw = Math.round(240 * ratio); }
+    thumbCanvas.width = tw; thumbCanvas.height = th;
+    thumbCanvas.getContext('2d').drawImage(canvas, 0, 0, tw, th);
+    var data = JSON.parse(JSON.stringify(state));
+    delete data.bgImage; delete data.logoImage; delete data.customFonts;
+    history.unshift({ thumb: thumbCanvas.toDataURL('image/jpeg', 0.7), data: data });
+    history = history.slice(0, 10);
+    saveHistory();
+    renderHistory();
+  }
+
+  // ============ Rebuild UI ============
+  function rebuildAllUI() {
+    buildModes();
+    buildContentFields();
+    buildPalettes();
+    updateCustomPaletteUI();
+    buildChips('patterns', PATTERNS, 'pattern');
+    buildChips('frames', FRAMES, 'frame');
+    buildChips('bgFits', BG_FITS, 'bgImageFit');
+    buildChips('logoCorners', CORNERS, 'logoCorner');
+    buildChips('qrCorners', CORNERS, 'qrCorner');
+    rebuildFontChips();
+    buildChips('weights', WEIGHTS, 'fontWeight');
+    buildChips('aligns', ALIGNS, 'textAlign');
+    buildChips('formats', FORMATS, 'format');
+    buildChips('exportFormats', EXPORT_FORMATS, 'exportFormat');
+    buildChips('watermarkCorners', CORNERS, 'watermarkCorner');
+    renderCustomFontsList();
+
+    document.getElementById('c1').value = state.customColors.c1;
+    document.getElementById('c2').value = state.customColors.c2;
+    document.getElementById('c3').value = state.customColors.c3;
+    document.getElementById('gradientType').value = state.gradientType;
+    document.getElementById('useC3').checked = state.useC3;
+
+    document.getElementById('bgTx').value = state.bgTransform.x;
+    document.getElementById('bgTxVal').textContent = state.bgTransform.x + '%';
+    document.getElementById('bgTy').value = state.bgTransform.y;
+    document.getElementById('bgTyVal').textContent = state.bgTransform.y + '%';
+    document.getElementById('bgScale').value = state.bgTransform.scale;
+    document.getElementById('bgScaleVal').textContent = state.bgTransform.scale + '%';
+    document.getElementById('bgRotation').value = state.bgTransform.rotation || 0;
+    document.getElementById('bgRotationVal').textContent = (state.bgTransform.rotation || 0) + '°';
+
+    document.getElementById('logoScale').value = state.logoScale;
+    document.getElementById('logoScaleVal').textContent = state.logoScale + '%';
+    document.getElementById('logoOpacity').value = state.logoOpacity;
+    document.getElementById('logoOpacityVal').textContent = state.logoOpacity + '%';
+
+    document.getElementById('qrText').value = state.qrText || '';
+    document.getElementById('qrScale').value = state.qrScale;
+    document.getElementById('qrScaleVal').textContent = state.qrScale + '%';
+    document.getElementById('qrEnabled').checked = state.qrEnabled;
+
+    document.getElementById('darken').value = state.imageDarken;
+    document.getElementById('darkenVal').textContent = state.imageDarken + '%';
+
+    document.getElementById('textShadow').checked = state.textShadow;
+    document.getElementById('textPlate').checked = state.textPlate;
+    document.getElementById('textMask').checked = state.textMask;
+    document.getElementById('textGradient').checked = state.textGradient;
+    document.getElementById('transparentBg').checked = state.transparentBg;
+    document.getElementById('addQuotes').checked = state.addQuotes;
+    document.getElementById('inlineFormat').checked = state.inlineFormat;
+    document.getElementById('orphanControl').checked = state.orphanControl;
+
+    document.getElementById('fontSize').value = state.fontSize;
+    document.getElementById('fontSizeVal').textContent = state.fontSize === 0 ? 'Авто' : (state.fontSize + '%');
+    document.getElementById('lineHeight').value = state.lineHeight;
+    document.getElementById('lineHeightVal').textContent = (state.lineHeight / 100).toFixed(2);
+    document.getElementById('padding').value = state.padding;
+    document.getElementById('paddingVal').textContent = state.padding + '%';
+    document.getElementById('textOffsetY').value = state.textOffsetY;
+    document.getElementById('textOffsetYVal').textContent = state.textOffsetY + '%';
+    document.getElementById('accentColor').value = state.accentColor;
+
+    document.getElementById('jpegQuality').value = state.jpegQuality;
+    document.getElementById('jpegQualityVal').textContent = state.jpegQuality + '%';
+    document.getElementById('jpegQualityBox').classList.toggle('hidden', state.exportFormat !== 'jpeg');
+
+    document.getElementById('watermark').value = state.watermark;
+
+    var sb = document.getElementById('socialPresets');
+    sb.innerHTML = '';
+    SOCIAL_PRESETS.forEach(function (sp) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'social-preset-btn';
+      btn.innerHTML = '<span class="sp-title">' + sp.title + '</span><span class="sp-sub">' + sp.sub + '</span>';
+      btn.addEventListener('click', function () {
+        sp.apply();
+        rebuildAllUI();
+        scheduleRender();
+        showToast('Стиль «' + sp.title + '» применён');
+      });
+      sb.appendChild(btn);
+    });
+  }
+
+  function buildEmojiGrid() {
+    var box = document.getElementById('emojiGrid');
+    box.innerHTML = '';
+    EMOJIS.forEach(function (e) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'emoji-btn';
+      btn.textContent = e;
+      btn.addEventListener('click', function () {
+        var target = document.getElementById('text') || document.getElementById('subtitle');
+        if (target) {
+          var start = target.selectionStart || target.value.length;
+          var end = target.selectionEnd || target.value.length;
+          target.value = target.value.slice(0, start) + e + target.value.slice(end);
+          target.selectionStart = target.selectionEnd = start + e.length;
+          target.dispatchEvent(new Event('input'));
+          target.focus();
+        } else {
+          state.text = (state.text || '') + e;
+          buildContentFields();
+          scheduleRender();
+        }
+      });
+      box.appendChild(btn);
+    });
+  }
+
+  // ============ Project save/load ============
+  function saveProject() {
+    var proj = {
+      _version: 'v4',
+      _savedAt: Date.now(),
+      state: JSON.parse(JSON.stringify(state)),
+      bgImageData: bgImageObj ? bgImageObj.src : null,
+      logoImageData: logoImageObj ? logoImageObj.src : null
+    };
+    var blob = new Blob([JSON.stringify(proj, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'poster-project-' + Date.now() + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    showToast('Проект сохранён');
+  }
+
+  function loadProject(file) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var proj = JSON.parse(reader.result);
+        if (!proj || !proj.state) throw new Error('bad');
+        Object.assign(state, proj.state);
+        delete state.bgImage; delete state.logoImage;
+        if (!state.bgTransform) state.bgTransform = { x: 0, y: 0, scale: 100, rotation: 0 };
+        if (proj.bgImageData) {
+          var img = new Image();
+          img.onload = function () { bgImageObj = img; scheduleRender(); };
+          img.src = proj.bgImageData;
+        } else {
+          bgImageObj = null;
+        }
+        if (proj.logoImageData) {
+          var img2 = new Image();
+          img2.onload = function () { logoImageObj = img2; scheduleRender(); };
+          img2.src = proj.logoImageData;
+        } else {
+          logoImageObj = null;
+        }
+        rebuildAllUI();
+        scheduleRender();
+        showToast('Проект загружен');
+      } catch (e) {
+        showToast('Не удалось прочитать файл проекта');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  // ============ Batch export ============
+  function exportAllFormats() {
+    var allFormats = ['square', 'wide', 'story', 'wallpaper', 'phone'];
+    var origFormat = state.format;
+    var isJpeg = state.exportFormat === 'jpeg';
+    var format = isJpeg ? 'image/jpeg' : 'image/png';
+    var quality = isJpeg ? state.jpegQuality / 100 : undefined;
+    var ext = isJpeg ? 'jpg' : 'png';
+    var tmpCanvas = document.createElement('canvas');
+    allFormats.forEach(function (fmtId, idx) {
+      state.format = fmtId;
+      renderToCanvas(tmpCanvas, fmtId);
+      tmpCanvas.toBlob(function (blob) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'poster-' + fmtId + '-' + Date.now() + '.' + ext;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 3000);
+      }, format, quality);
+    });
+    state.format = origFormat;
+    scheduleRender();
+    showToast('Экспортировано ' + allFormats.length + ' форматов');
+  }
+
+  function batchExport() {
+    var raw = document.getElementById('batchTexts').value || '';
+    var texts = raw.split('\n').map(function (s) { return s.trim(); }).filter(function (s) { return s; });
+    if (!texts.length) { showToast('Введите хотя бы один текст'); return; }
+    var isJpeg = state.exportFormat === 'jpeg';
+    var format = isJpeg ? 'image/jpeg' : 'image/png';
+    var quality = isJpeg ? state.jpegQuality / 100 : undefined;
+    var ext = isJpeg ? 'jpg' : 'png';
+    var tmpCanvas = document.createElement('canvas');
+    var origText = state.text;
+    var origMode = state.mode;
+    state.mode = 'quote';
+    texts.forEach(function (txt, idx) {
+      state.text = txt;
+      state.author = '';
+      renderToCanvas(tmpCanvas, state.format);
+      tmpCanvas.toBlob(function (blob) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'poster-batch-' + (idx + 1) + '-' + Date.now() + '.' + ext;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 3000);
+      }, format, quality);
+    });
+    state.text = origText;
+    state.mode = origMode;
+    scheduleRender();
+    showToast('Генерирую ' + texts.length + ' постеров...');
+  }
+
+  // ============ Event wiring ============
+  function wireEvents() {
+    document.getElementById('c1').addEventListener('input', function (e) { state.customColors.c1 = e.target.value; scheduleRender(); });
+    document.getElementById('c2').addEventListener('input', function (e) { state.customColors.c2 = e.target.value; scheduleRender(); });
+    document.getElementById('c3').addEventListener('input', function (e) { state.customColors.c3 = e.target.value; scheduleRender(); });
+    document.getElementById('gradientType').addEventListener('change', function (e) { state.gradientType = e.target.value; scheduleRender(); });
+    document.getElementById('useC3').addEventListener('change', function (e) { state.useC3 = e.target.checked; scheduleRender(); });
+
+    document.getElementById('bgTx').addEventListener('input', function (e) { state.bgTransform.x = +e.target.value; document.getElementById('bgTxVal').textContent = state.bgTransform.x + '%'; scheduleRender(); });
+    document.getElementById('bgTy').addEventListener('input', function (e) { state.bgTransform.y = +e.target.value; document.getElementById('bgTyVal').textContent = state.bgTransform.y + '%'; scheduleRender(); });
+    document.getElementById('bgScale').addEventListener('input', function (e) { state.bgTransform.scale = +e.target.value; document.getElementById('bgScaleVal').textContent = state.bgTransform.scale + '%'; scheduleRender(); });
+    document.getElementById('bgRotation').addEventListener('input', function (e) { state.bgTransform.rotation = +e.target.value; document.getElementById('bgRotationVal').textContent = state.bgTransform.rotation + '°'; scheduleRender(); });
+    document.getElementById('bgResetTransform').addEventListener('click', function () {
+      state.bgTransform = { x: 0, y: 0, scale: 100, rotation: 0 };
+      rebuildAllUI(); scheduleRender(); showToast('Позиция сброшена');
+    });
+
+    document.getElementById('logoScale').addEventListener('input', function (e) { state.logoScale = +e.target.value; document.getElementById('logoScaleVal').textContent = state.logoScale + '%'; scheduleRender(); });
+    document.getElementById('logoOpacity').addEventListener('input', function (e) { state.logoOpacity = +e.target.value; document.getElementById('logoOpacityVal').textContent = state.logoOpacity + '%'; scheduleRender(); });
+
+    document.getElementById('qrText').addEventListener('input', function (e) { state.qrText = e.target.value; scheduleRender(); });
+    document.getElementById('qrScale').addEventListener('input', function (e) { state.qrScale = +e.target.value; document.getElementById('qrScaleVal').textContent = state.qrScale + '%'; scheduleRender(); });
+    document.getElementById('qrEnabled').addEventListener('change', function (e) { state.qrEnabled = e.target.checked; scheduleRender(); });
+    document.getElementById('qrClear').addEventListener('click', function () {
+      state.qrText = ''; state.qrEnabled = false;
+      document.getElementById('qrText').value = '';
+      document.getElementById('qrEnabled').checked = false;
+      scheduleRender();
+    });
+
+    document.getElementById('darken').addEventListener('input', function (e) { state.imageDarken = +e.target.value; document.getElementById('darkenVal').textContent = state.imageDarken + '%'; scheduleRender(); });
+    document.getElementById('textShadow').addEventListener('change', function (e) { state.textShadow = e.target.checked; scheduleRender(); });
+    document.getElementById('textPlate').addEventListener('change', function (e) { state.textPlate = e.target.checked; scheduleRender(); });
+    document.getElementById('textMask').addEventListener('change', function (e) { state.textMask = e.target.checked; scheduleRender(); });
+    document.getElementById('textGradient').addEventListener('change', function (e) { state.textGradient = e.target.checked; scheduleRender(); });
+    document.getElementById('transparentBg').addEventListener('change', function (e) { state.transparentBg = e.target.checked; scheduleRender(); });
+    document.getElementById('addQuotes').addEventListener('change', function (e) { state.addQuotes = e.target.checked; scheduleRender(); });
+    document.getElementById('inlineFormat').addEventListener('change', function (e) { state.inlineFormat = e.target.checked; scheduleRender(); });
+    document.getElementById('orphanControl').addEventListener('change', function (e) { state.orphanControl = e.target.checked; scheduleRender(); });
+
+    document.getElementById('fontSize').addEventListener('input', function (e) { state.fontSize = +e.target.value; document.getElementById('fontSizeVal').textContent = state.fontSize === 0 ? 'Авто' : (state.fontSize + '%'); scheduleRender(); });
+    document.getElementById('lineHeight').addEventListener('input', function (e) { state.lineHeight = +e.target.value; document.getElementById('lineHeightVal').textContent = (state.lineHeight / 100).toFixed(2); scheduleRender(); });
+    document.getElementById('padding').addEventListener('input', function (e) { state.padding = +e.target.value; document.getElementById('paddingVal').textContent = state.padding + '%'; scheduleRender(); });
+    document.getElementById('textOffsetY').addEventListener('input', function (e) { state.textOffsetY = +e.target.value; document.getElementById('textOffsetYVal').textContent = state.textOffsetY + '%'; scheduleRender(); });
+    document.getElementById('accentColor').addEventListener('input', function (e) { state.accentColor = e.target.value; scheduleRender(); });
+
+    document.getElementById('jpegQuality').addEventListener('input', function (e) { state.jpegQuality = +e.target.value; document.getElementById('jpegQualityVal').textContent = state.jpegQuality + '%'; scheduleRender(); });
+    document.getElementById('watermark').addEventListener('input', function (e) { state.watermark = e.target.value; scheduleRender(); });
+
+    document.getElementById('bgFile').addEventListener('change', function (e) {
+      var f = e.target.files[0]; if (!f) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        var img = new Image();
+        img.onload = function () { bgImageObj = img; state.bgImage = true; state.bgTransform = { x: 0, y: 0, scale: 100, rotation: 0 }; rebuildAllUI(); scheduleRender(); showToast('Фон загружен'); };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(f);
+    });
+    document.getElementById('clearBg').addEventListener('click', function () { bgImageObj = null; state.bgImage = null; document.getElementById('bgFile').value = ''; scheduleRender(); showToast('Фон убран'); });
+
+    document.getElementById('logoFile').addEventListener('change', function (e) { var f = e.target.files[0]; if (f) loadLogo(f); });
+    document.getElementById('clearLogo').addEventListener('click', function () { logoImageObj = null; state.logoImage = null; document.getElementById('logoFile').value = ''; scheduleRender(); showToast('Логотип убран'); });
+
+    document.getElementById('fontFile').addEventListener('change', function (e) { var f = e.target.files[0]; if (f) { loadCustomFont(f); e.target.value = ''; } });
+
+    document.getElementById('randomBtn').addEventListener('click', function () {
+      var q = QUOTES[Math.floor(Math.random() * QUOTES.length)];
+      if (state.mode === 'thesis') { state.title = q.author; state.subtitle = q.text; state.author = ''; }
+      else { state.text = q.text; state.author = '— ' + q.author; }
+      buildContentFields(); scheduleRender();
+    });
+    document.getElementById('dailyBtn').addEventListener('click', dailyQuote);
+    document.getElementById('autoPaletteBtn').addEventListener('click', pickAutoPalette);
+    document.getElementById('paletteFromImageBtn').addEventListener('click', pickPaletteFromImage);
+
+    document.getElementById('copyTextBtn').addEventListener('click', function () {
+      var t = state.text || '';
+      if (!t) { showToast('Нет текста для копирования'); return; }
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(t).then(function () { showToast('Текст скопирован'); }).catch(function () { showToast('Не удалось скопировать'); });
+      } else { showToast('Копирование не поддерживается'); }
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', function () {
+      state.text = ''; state.author = ''; state.title = ''; state.subtitle = '';
+      state.numberValue = ''; state.numberLabel = ''; state.listTitle = ''; state.listItems = '';
+      buildContentFields(); scheduleRender();
+    });
+
+    document.getElementById('savePreset').addEventListener('click', savePreset);
+    document.getElementById('clearHistory').addEventListener('click', function () {
+      if (!confirm('Очистить историю?')) return;
+      history = []; saveHistory(); renderHistory(); showToast('История очищена');
+    });
+
+    document.getElementById('resetAll').addEventListener('click', function () {
+      if (!confirm('Сбросить все настройки?')) return;
+      state.mode = 'quote'; state.palette = 'dark';
+      state.customColors = { c1: '#667eea', c2: '#764ba2', c3: '#f857a6' };
+      state.gradientType = 'linear45'; state.useC3 = false;
+      state.pattern = 'none'; state.frame = 'none';
+      state.textShadow = false; state.textPlate = false; state.textMask = false; state.textGradient = false;
+      state.transparentBg = false;
+      state.bgImageFit = 'fit'; state.bgTransform = { x: 0, y: 0, scale: 100, rotation: 0 };
+      state.imageDarken = 50;
+      state.logoCorner = 'br'; state.logoScale = 12; state.logoOpacity = 100;
+      state.qrEnabled = false; state.qrCorner = 'bl'; state.qrScale = 14;
+      state.font = 'sans'; state.accentFont = 'serif';
+      state.fontSize = 0; state.lineHeight = 125; state.padding = 9; state.textOffsetY = 0;
+      state.fontWeight = 600; state.textAlign = 'center';
+      state.addQuotes = false; state.inlineFormat = false; state.accentColor = '#ffd43b'; state.orphanControl = false;
+      state.format = 'square'; state.exportFormat = 'png'; state.jpegQuality = 90;
+      state.watermark = ''; state.watermarkCorner = 'br';
+      rebuildAllUI(); scheduleRender(); showToast('Настройки сброшены');
+    });
+
+    document.getElementById('downloadBtn').addEventListener('click', function () {
+      var isJpeg = state.exportFormat === 'jpeg';
+      var format = isJpeg ? 'image/jpeg' : 'image/png';
+      var quality = isJpeg ? state.jpegQuality / 100 : undefined;
+      var ext = isJpeg ? 'jpg' : 'png';
+      canvas.toBlob(function (blob) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'poster-' + Date.now() + '.' + ext;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+        addToHistory();
+        showToast((isJpeg ? 'JPG' : 'PNG') + ' скачан');
+      }, format, quality);
+    });
+
+    document.getElementById('copyBtn').addEventListener('click', function () {
+      if (!navigator.clipboard || !navigator.clipboard.write) { showToast('Копирование не поддерживается'); return; }
+      canvas.toBlob(function (blob) {
+        try {
+          var item = new ClipboardItem({ 'image/png': blob });
+          navigator.clipboard.write([item]).then(function () { showToast('Скопировано в буфер'); }).catch(function () { showToast('Не удалось скопировать'); });
+        } catch (e) { showToast('Копирование не поддерживается'); }
+      }, 'image/png');
+    });
+
+    document.getElementById('shareBtn').addEventListener('click', sharePoster);
+    document.getElementById('saveProjectBtn').addEventListener('click', saveProject);
+    document.getElementById('loadProjectBtn').addEventListener('click', function () { document.getElementById('projectFile').click(); });
+    document.getElementById('projectFile').addEventListener('change', function (e) {
+      var f = e.target.files[0]; if (f) loadProject(f);
+      e.target.value = '';
+    });
+    document.getElementById('exportAllFormatsBtn').addEventListener('click', exportAllFormats);
+    document.getElementById('batchExportBtn').addEventListener('click', batchExport);
+
+    document.querySelectorAll('.zoom-btn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        zoom = b.dataset.zoom;
+        document.querySelectorAll('.zoom-btn').forEach(function (x) { x.classList.toggle('active', x === b); });
+      });
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
+        if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); document.getElementById('downloadBtn').click(); }
+        return;
+      }
+      if (e.key === 'r' || e.key === 'R' || e.key === 'к' || e.key === 'К') {
+        if (!e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); document.getElementById('randomBtn').click(); }
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); document.getElementById('downloadBtn').click(); }
+    });
+  }
+
+  // ============ Init ============
+  function init() {
+    loadState();
+    loadHistory();
+    loadPresets();
+    state.customFonts = [];
+    if (!state.bgTransform) state.bgTransform = { x: 0, y: 0, scale: 100, rotation: 0 };
+    if (!state.customColors) state.customColors = { c1: '#667eea', c2: '#764ba2', c3: '#f857a6' };
+    buildEmojiGrid();
+    rebuildAllUI();
+    renderPresets();
+    renderHistory();
+    wireEvents();
+    render();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
